@@ -83,3 +83,28 @@ export const SPECIES_INFO: Record<string, SpeciesInfo> = {
     about: "A shy, eel-like loach with orange and dark bands. It burrows and comes out mostly in dim light, so it needs soft sand and hiding places. Keep a few together.",
   },
 };
+
+/** What each species needs, shown as "What it needs" in the fish viewer. Typical hobby guidance:
+ * minimum tank in US gallons (matches `Idea.minGal` for suggestions), temperature in °C. */
+export type Needs = { water: "Saltwater" | "Freshwater"; tank: number; temp: [number, number]; diet: string; group: string; temper: string };
+
+export const SPECIES_NEEDS: Record<string, Needs> = {
+  clown: { water: "Saltwater", tank: 20, temp: [24, 27], diet: "Omnivore: pellets, flakes, frozen foods", group: "A pair", temper: "Peaceful" },
+  goby: { water: "Saltwater", tank: 20, temp: [24, 27], diet: "Carnivore: frozen and meaty foods", group: "One, or one with a pistol shrimp", temper: "Peaceful" },
+  cardinal: { water: "Saltwater", tank: 30, temp: [24, 27], diet: "Carnivore: frozen and meaty foods", group: "A pair or small group", temper: "Peaceful" },
+  cleaner: { water: "Saltwater", tank: 20, temp: [24, 27], diet: "Scavenger: leftover and frozen foods", group: "One or a pair", temper: "Peaceful" },
+  turbo: { water: "Saltwater", tank: 10, temp: [22, 27], diet: "Algae grazer", group: "About one per 10 gallons", temper: "Peaceful" },
+  neon: { water: "Freshwater", tank: 10, temp: [21, 26], diet: "Omnivore: small flakes and frozen foods", group: "10 or more", temper: "Peaceful" },
+  panda: { water: "Freshwater", tank: 20, temp: [22, 25], diet: "Omnivore: sinking pellets and wafers", group: "6 or more", temper: "Peaceful" },
+  pleco: { water: "Freshwater", tank: 25, temp: [23, 27], diet: "Algae, wood and vegetables", group: "One, or a male and female", temper: "Peaceful" },
+  amano: { water: "Freshwater", tank: 10, temp: [20, 28], diet: "Algae and leftover food", group: "3 or more", temper: "Peaceful" },
+  nerite: { water: "Freshwater", tank: 5, temp: [22, 27], diet: "Algae grazer", group: "About one per 5 gallons", temper: "Peaceful" },
+  firefish: { water: "Saltwater", tank: 20, temp: [24, 27], diet: "Carnivore: small frozen foods", group: "One, or a bonded pair", temper: "Peaceful" },
+  gramma: { water: "Saltwater", tank: 30, temp: [24, 27], diet: "Carnivore: frozen and meaty foods", group: "One per tank", temper: "Peaceful, guards its cave" },
+  mandarin: { water: "Saltwater", tank: 30, temp: [24, 27], diet: "Live copepods; some learn frozen food", group: "One per tank", temper: "Peaceful" },
+  coralbeauty: { water: "Saltwater", tank: 70, temp: [24, 27], diet: "Omnivore: algae and meaty foods", group: "One per tank", temper: "Semi-aggressive" },
+  rasbora: { water: "Freshwater", tank: 10, temp: [22, 27], diet: "Omnivore: small flakes and frozen foods", group: "8 or more", temper: "Peaceful" },
+  gourami: { water: "Freshwater", tank: 10, temp: [22, 28], diet: "Omnivore: flakes and frozen foods", group: "One, or a pair", temper: "Peaceful, a little shy" },
+  otocinclus: { water: "Freshwater", tank: 20, temp: [22, 27], diet: "Algae and blanched vegetables", group: "4 or more", temper: "Peaceful" },
+  kuhli: { water: "Freshwater", tank: 20, temp: [24, 28], diet: "Omnivore: sinking foods", group: "5 or more", temper: "Peaceful, shy" },
+};
