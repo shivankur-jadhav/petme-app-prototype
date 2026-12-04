@@ -1,4 +1,4 @@
-// The customer's tank, drawn as a real aquarium: a hood with a light bar, glass with reflections and a
+// The customer's tank, drawn as a real open-top aquarium (no lid): clear glass with reflections and a
 // base trim. Inside it plays the customer's own tank video on a silent loop, shows their photo with a
 // slow drift. Without either, a drawing of their own tank and livestock (TankScene) with a small
 // "Record a video" bar. Over all of these, gentle water life: light sweeping through the water, the hood light
@@ -212,9 +212,6 @@ export function TankView({
   const uri = useMediaUri(media?.uri); // on the web, saved files are looked up in the browser's storage
   return (
     <View style={s.tank}>
-      <View style={s.hood}>
-        <LinearGradient colors={[TANK.lightFade, TANK.light, TANK.lightFade]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.lightBar} />
-      </View>
       <View style={[s.glass, { height }]}>
         {media?.kind === "video" && uri ? (
           <LoopVideo key={uri} uri={uri} height={height} />
@@ -238,11 +235,9 @@ export function TankView({
 
 const s = StyleSheet.create({
   tank: { backgroundColor: TANK.frame, borderTopLeftRadius: 8, borderTopRightRadius: 8, overflow: "hidden" },
-  hood: { height: 14, backgroundColor: TANK.frame, borderBottomWidth: 2, borderBottomColor: TANK.lip, justifyContent: "flex-end" },
-  lightBar: { height: 3, marginHorizontal: 18, marginBottom: 2, borderRadius: 2 },
   glass: { overflow: "hidden", marginHorizontal: 6 },
   fill: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 },
-  edges: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, borderLeftWidth: 1, borderRightWidth: 1, borderColor: TANK.edge },
+  edges: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, borderLeftWidth: 1, borderRightWidth: 1, borderTopWidth: 1, borderColor: TANK.edge },
   trim: { height: 8, backgroundColor: TANK.frame, borderTopWidth: 2, borderTopColor: TANK.lip },
   tags: { position: "absolute", top: 10, left: 10, right: 10, flexDirection: "row", justifyContent: "space-between", gap: 8 },
   footer: { position: "absolute", left: 10, bottom: 10, right: 120 },
