@@ -10,10 +10,12 @@ import { forgetMedia, latestTankMedia, pickTankMedia } from "../media";
 import { MetricGrid, TabId } from "../components/visuals";
 import { useFishViewer } from "../components/FishViewer";
 import { useStore } from "../store";
-import { RECUR, SAMPLE_READINGS, SERVICES, SIZES, STOCK, TYPES, WINDOWS, by, chemOf, fmtDate, iso, metricsFor, money, todayIso, forTank, fishRecord, SizeId, Tank, TankType } from "../data";
+import { RECUR, SAMPLE_READINGS, SERVICES, SIZES, STOCK, TYPES, WINDOWS, by, chemOf, fmtDate, iso, metricsFor, money, todayIso, forTank, fishRecord, Critter, SizeId, Tank, TankType } from "../data";
 
 export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void; openReport: (id: string) => void }) {
   const openFish = useFishViewer();
+  // Open one of your animals: its photo, your record (age, health) and the species facts.
+  const openCritter = (c: Critter) => { haptic.tap(); openFish({ name: c.name, art: c.art, wiki: c.wiki, own: tank.fishPhotos?.[c.name]?.uri, extra: [{ label: `In your tank: ${c.qty}` }], mine: fishRecord(c) }); };
   const { tank, tanks, setTank, selectTank, addTank, removeTank, bookings, toast } = useStore();
   const mine = useMemo(() => bookings.filter((b) => forTank(b, tank)), [bookings, tank.id, tank.name]);
   const switchTo = (t: Tank) => { if (t.id === tank.id) return; haptic.tap(); selectTank(t.id); setEditing(false); setVideoPanel(false); setPhotoFor(null); setFilter("all"); };
@@ -125,7 +127,7 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
           type={tank.type}
           size={tank.size}
           stock={stock}
-          onFish={(c) => { haptic.tap(); openFish({ name: c.name, art: c.art, wiki: c.wiki, own: fishPhotos[c.name]?.uri, extra: [{ label: `In your tank: ${c.qty}` }], mine: fishRecord(c) }); }}
+          onFish={openCritter}
           onAdd={addMedia}
           busy={busy}
           media={media}
@@ -220,14 +222,18 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
             <Animated.View key={tank.type + s.name} entering={FadeIn.delay(i * 40)} exiting={FadeOut.duration(120)} layout={layout}
               style={{ paddingVertical: 12, gap: 10, borderTopWidth: i ? 1 : 0, borderTopColor: C.hair }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                <SpeciesThumb species={s} own={fishPhotos[s.name]?.uri} size={60} zoom={{ extra: [{ label: `In your tank: ${s.qty}` }], mine: fishRecord(s) }} />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={T.h3}>{s.name}</Text>
-                  <Text style={T.small}>{s.role}</Text>
-                  {fishPhotos[s.name] ? <Text style={[T.small, { color: C.primary, fontSize: 11 }]}>Your photo</Text> : null}
-                </View>
-                <View style={{ alignItems: "flex-end", gap: 8 }}>
+                {/* the photo, name and quantity all open the fish; the camera button stays separate */}
+                <Press onPress={() => openCritter(s)} scaleTo={0.98} accessibilityLabel={`${s.name}, ${s.qty} in your tank. Open details`}
+                  style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 12 }}>
+                  <SpeciesThumb species={s} own={fishPhotos[s.name]?.uri} size={60} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={T.h3}>{s.name}</Text>
+                    <Text style={T.small}>{s.role}</Text>
+                    {fishPhotos[s.name] ? <Text style={[T.small, { color: C.primary, fontSize: 11 }]}>Your photo</Text> : null}
+                  </View>
                   <Badge text={`Qty ${s.qty}`} tone="tert" />
+                </Press>
+                <View style={{ alignItems: "flex-end" }}>
                   <Press onPress={() => setPhotoFor(photoFor === s.name ? null : s.name)} accessibilityLabel={`Photograph your ${s.name}`}
                     style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: photoFor === s.name ? C.primaryTint : C.sHigh }}>
                     <Icon name={photoFor === s.name ? "close" : "camera"} size={16} color={photoFor === s.name ? C.primary : C.muted} />
