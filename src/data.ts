@@ -284,6 +284,56 @@ export function fishRecord(c: Critter) {
 }
 export type FishRecord = ReturnType<typeof fishRecord>;
 
+/* ---------- buying fish ---------- */
+/** Starter shop prices (CAD, before HST) and how many to buy: schooling fish come in groups. */
+export const SHOP: Record<string, { price: number; min: number; max: number; unit: string }> = {
+  firefish: { price: 39.99, min: 1, max: 2, unit: "fish" },
+  gramma: { price: 44.99, min: 1, max: 1, unit: "fish" },
+  mandarin: { price: 59.99, min: 1, max: 1, unit: "fish" },
+  coralbeauty: { price: 79.99, min: 1, max: 1, unit: "fish" },
+  rasbora: { price: 4.99, min: 8, max: 20, unit: "fish" },
+  gourami: { price: 9.99, min: 1, max: 4, unit: "fish" },
+  otocinclus: { price: 6.99, min: 4, max: 10, unit: "fish" },
+  kuhli: { price: 5.99, min: 3, max: 10, unit: "fish" },
+};
+/** Two-hour delivery windows. A window can be picked for today only if it starts at least 2 hours from now. */
+export const DELIVERY_WINDOWS = [
+  { id: "d9", name: "9 – 11 AM", start: 9 },
+  { id: "d12", name: "12 – 2 PM", start: 12 },
+  { id: "d15", name: "3 – 5 PM", start: 15 },
+  { id: "d18", name: "6 – 8 PM", start: 18 },
+  { id: "d20", name: "8 – 10 PM", start: 20 },
+];
+export const DELIVERY_FEE = 19; // separate delivery, includes acclimating the fish into the tank
+export const SAME_DAY_FEE = 29; // delivery today
+export type OrderMode = "visit" | "delivery";
+export type Order = {
+  id: string; ref: string; tankId: string; tankName: string; fishId: string; fishName: string; qty: number; unit: number;
+  mode: OrderMode; bookingId?: string; date: string; win: string; // win: a DELIVERY_WINDOWS id, or the visit's window for "visit"
+  subtotal: number; delivery: number; tax: number; total: number;
+  status: "placed" | "delivered" | "cancelled"; createdAt: number;
+};
+export function quoteOrder(fishId: string, qty: number, mode: OrderMode, date: string) {
+  const unit = SHOP[fishId]?.price || 0;
+  const subtotal = round2(unit * qty);
+  const delivery = mode === "visit" ? 0 : date === todayIso() ? SAME_DAY_FEE : DELIVERY_FEE;
+  const tax = round2((subtotal + delivery) * HST);
+  return { unit, subtotal, delivery, tax, total: round2(subtotal + delivery + tax) };
+}
+/** Windows still open on a given day (today: starting at least 2 hours from now). */
+export function openWindows(date: string, now = new Date()) {
+  if (date !== iso(now)) return DELIVERY_WINDOWS;
+  return DELIVERY_WINDOWS.filter((w) => w.start >= now.getHours() + 2);
+}
+/** The next 7 delivery days, starting today if a window is still open today. */
+export function deliveryDays(now = new Date()) {
+  const out: { id: string; dw: string; dn: number; dm: string }[] = [];
+  const d = new Date(now);
+  if (!openWindows(iso(d), now).length) d.setDate(d.getDate() + 1);
+  for (let i = 0; i < 7; i++, d.setDate(d.getDate() + 1)) out.push({ id: iso(d), ...dayParts(d) });
+  return out;
+}
+
 export type Idea = { id: string; name: string; sci: string; minGal: number; fit: "good" | "caution"; color: string; note: string; tags: string[]; wiki: string[] };
 export const IDEAS: Record<"fresh" | "salt", Idea[]> = {
   salt: [

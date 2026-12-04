@@ -8,6 +8,7 @@ import { byNewest, useStore } from "../store";
 import { FishChips } from "../components/SpeciesThumb";
 import { Booking, TankMedia, LABOUR, RECUR, SERVICES, SUPPLY, WINDOWS, by, chemOf, cancelPatch, econ, BASE, TRAVEL_COST_PER_KM, fmtDate, grandTotal, restorePatch, metricsFor, money, money0, revenue } from "../data";
 import { StatusBadge, tankLine } from "./HistoryScreen";
+import { orderWhen } from "./LivestockScreen";
 import { Icon } from "../components/Icon";
 import { forgetMedia, pickTankMedia } from "../media";
 
@@ -67,7 +68,8 @@ function CompleteForm({ b, onDone, onCancel, toast }: { b: Booking; onDone: (r: 
 }
 
 export default function ProScreen({ openReport, go }: { openReport: (id: string) => void; go: (t: TabId) => void }) {
-  const { bookings, patchBooking, removeBooking, loadExamples, clearExamples, toast } = useStore();
+  const { bookings, patchBooking, removeBooking, loadExamples, clearExamples, toast, orders, patchOrder } = useStore();
+  const openOrders = orders.filter((o) => o.status === "placed").sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt - b.createdAt));
   const [filter, setFilter] = useState("all");
   const [completing, setCompleting] = useState<string | null>(null);
   const rows = [...bookings].sort(byNewest);
@@ -86,6 +88,28 @@ export default function ProScreen({ openReport, go }: { openReport: (id: string)
   return (
     <Screen>
       <Title eyebrow="Technician console" title="Jobs" sub="Confirm requests, then complete each visit with a water test. The customer sees the report in their history." />
+      {openOrders.length ? (
+        <Panel index={1}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <Text style={T.h2}>Fish orders</Text>
+            <Badge text={`${openOrders.length} to deliver`} tone="warn" dot pulse />
+          </View>
+          {openOrders.map((o, i) => (
+            <Animated.View key={o.id} layout={layout} exiting={FadeOut.duration(150)} style={{ gap: 8, paddingTop: i ? 12 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: C.hair }}>
+              <FishChips names={[o.fishName]} />
+              <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 6 }}>
+                {[["Quantity", String(o.qty)], ["For tank", o.tankName], ["Arrives", orderWhen(o)], ["Paid", money(o.total)]].map(([k, v]) => (
+                  <View key={k} style={{ width: "50%", paddingRight: 8 }}><Label>{k}</Label><Text style={T.body}>{v}</Text></View>
+                ))}
+              </View>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                <Btn small label="Mark delivered" icon="check" onPress={() => { patchOrder(o.id, { status: "delivered" }); haptic.success(); toast(`${o.fishName} delivered.`); }} />
+                <Btn small kind="danger" label="Cancel order" confirm="Tap again to cancel order" onPress={() => { patchOrder(o.id, { status: "cancelled" }); toast("Order cancelled and refunded."); }} />
+              </View>
+            </Animated.View>
+          ))}
+        </Panel>
+      ) : null}
       {!rows.length ? (
         <Empty title="No jobs yet" text="Requests from the booking screen appear here. To see how it works first, add a few example jobs. They are labelled as examples and you can remove them in one tap.">
           <Btn label="Add 4 example jobs" onPress={() => { loadExamples(); haptic.success(); toast("Added 4 example jobs."); }} />

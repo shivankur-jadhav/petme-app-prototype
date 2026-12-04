@@ -2,7 +2,7 @@
 // Next step for a real launch: move bookings to a shared backend (e.g. Supabase) so customers and technicians see the same jobs.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Booking, EMPTY_PROFILE, Profile, Tank, exampleBookings } from "./data";
+import { Booking, EMPTY_PROFILE, Order, Profile, Tank, exampleBookings } from "./data";
 import { Access, DEFAULT_ACCESS, ThemePref } from "./theme";
 
 const KEY = "petme:v1";
@@ -11,6 +11,9 @@ type Store = {
   ready: boolean;
   tank: Tank; // the tank shown now
   tanks: Tank[];
+  orders: Order[];
+  addOrder: (o: Order) => void;
+  patchOrder: (id: string, p: Partial<Order>) => void;
   bookings: Booking[];
   wish: string[];
   profile: Profile;
@@ -47,6 +50,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const tank = tanks.find((t) => t.id === activeId) || tanks[0];
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [wish, setWish] = useState<string[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
   const [profile, setProfileState] = useState<Profile>(EMPTY_PROFILE);
   const [profileOpen, setProfileOpen] = useState(false);
   const [themePref, setThemePref] = useState<ThemePref>("system");
@@ -69,6 +73,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
         if (Array.isArray(s.bookings)) setBookings(s.bookings);
         if (Array.isArray(s.wish)) setWish(s.wish);
+        if (Array.isArray(s.orders)) setOrders(s.orders);
         if (s.profile) setProfileState({ ...EMPTY_PROFILE, ...s.profile });
         if (s.themePref === "light" || s.themePref === "dark" || s.themePref === "system") setThemePref(s.themePref);
         if (s.access) setAccessState({ ...DEFAULT_ACCESS, ...s.access });
@@ -79,8 +84,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!ready) return;
-    AsyncStorage.setItem(KEY, JSON.stringify({ tanks, activeTankId: activeId, bookings, wish, profile, themePref, access })).catch(() => {});
-  }, [ready, tanks, activeId, bookings, wish, profile, themePref, access]);
+    AsyncStorage.setItem(KEY, JSON.stringify({ tanks, activeTankId: activeId, bookings, wish, orders, profile, themePref, access })).catch(() => {});
+  }, [ready, tanks, activeId, bookings, wish, orders, profile, themePref, access]);
 
   const toast = useCallback((text: string) => {
     clearTimeout(toastTimer.current);
@@ -89,7 +94,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<Store>(() => ({
-    ready, tank, tanks, bookings, wish, profile, profileOpen, themePref, setThemePref, access, toastMsg, toast,
+    ready, tank, tanks, bookings, orders,
+    addOrder: (o) => setOrders((prev) => [o, ...prev]),
+    patchOrder: (id, p) => setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, ...p } : o))), wish, profile, profileOpen, themePref, setThemePref, access, toastMsg, toast,
     setAccess: (a) => setAccessState((prev) => ({ ...prev, ...a })),
     setTank: (t) => setTanks((prev) => prev.map((x) => (x.id === tank.id ? { ...t, id: tank.id } : x))),
     selectTank: (id) => setActiveId(id),
@@ -118,7 +125,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     clearWish: () => setWish([]),
     loadExamples: () => setBookings((prev) => [...exampleBookings(), ...prev]),
     clearExamples: () => setBookings((prev) => prev.filter((b) => !b.example)),
-  }), [ready, tank, tanks, activeId, bookings, wish, profile, profileOpen, themePref, access, toastMsg, toast]);
+  }), [ready, tank, tanks, activeId, bookings, orders, wish, profile, profileOpen, themePref, access, toastMsg, toast]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
