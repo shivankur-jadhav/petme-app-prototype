@@ -239,7 +239,7 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
             </Press>
           </View>
         } />
-        <Text style={[T.small, { marginTop: -6 }]}>{tank.stock ? "Tap a quantity to change it, or + to add fish you bought. Your technician sees every change." : "Sample list. Tap a quantity to change it, or + to add fish you bought. Your technician sees every change."}</Text>
+        <Text style={[T.small, { marginTop: -6 }]}>{tank.stock ? "Tap Edit to change a quantity, or + to add fish you bought. Your technician sees every change." : "Sample list. Tap Edit to change a quantity, or + to add fish you bought. Your technician sees every change."}</Text>
         {adding ? <AddFish chem={chemOf(tank.type)} have={stock} onAdd={addCritter} onClose={() => setAdding(false)} /> : null}
         {!stock.length && !adding ? <Text style={[T.body2, { paddingVertical: 8 }]}>No fish listed for this tank yet. Tap + to add the ones you have.</Text> : null}
         <Chips items={[{ id: "all", label: "All" }, { id: "fish", label: `Fish (${fishN})` }, { id: "inv", label: `Invertebrates (${stock.length - fishN})` }]} value={filter} onChange={(v) => setFilter(v as any)} />
@@ -257,11 +257,15 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
                     <Text style={T.small}>{s.role}</Text>
                     {fishPhotos[s.name] || s.byCustomer ? <Text style={[T.small, { color: C.primary, fontSize: 11 }]}>{[s.byCustomer ? "Added by you" : "", fishPhotos[s.name] ? "Your photo" : ""].filter(Boolean).join(" · ")}</Text> : null}
                   </View>
-                </Press>
-                <Press onPress={() => { haptic.tap(); setQtyFor(qtyFor === s.name ? null : s.name); setPhotoFor(null); }} scaleTo={0.94}
-                  accessibilityLabel={`${s.qty} ${s.name}. Change how many`} style={[ls.qty, qtyFor === s.name && { borderColor: C.primary, backgroundColor: C.primaryTint }]}>
-                  <Animated.Text key={s.qty} entering={ZoomIn.springify().damping(16)} style={ls.qtyNum}>{s.qty}</Animated.Text>
-                  <Icon name="edit" size={12} color={C.primary} />
+                  <View style={{ alignItems: "center", gap: 4 }}>
+                    <Badge text={`Qty ${s.qty}`} tone="tert" />
+                    {/* a small Edit under the quantity opens − / + for it */}
+                    <Press onPress={() => { haptic.tap(); setQtyFor(qtyFor === s.name ? null : s.name); setPhotoFor(null); }} scaleTo={0.94}
+                      accessibilityLabel={`Edit how many ${s.name}`} style={[ls.edit, qtyFor === s.name && { backgroundColor: C.primaryTint }]}>
+                      <Icon name={qtyFor === s.name ? "close" : "edit"} size={11} color={C.primary} />
+                      <Text style={ls.editText}>{qtyFor === s.name ? "Close" : "Edit"}</Text>
+                    </Press>
+                  </View>
                 </Press>
                 <View style={{ alignItems: "flex-end" }}>
                   <Press onPress={() => { setPhotoFor(photoFor === s.name ? null : s.name); setQtyFor(null); }} accessibilityLabel={`Photograph your ${s.name}`}
@@ -377,8 +381,8 @@ function AddFish({ chem, have, onAdd, onClose }: { chem: "fresh" | "salt"; have:
 
 const ls = themed(() => StyleSheet.create({
   plus: { width: A.big ? 44 : 36, height: A.big ? 44 : 36, borderRadius: 999, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: C.line2, backgroundColor: C.sHigh },
-  qty: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: A.big ? 44 : 36, minWidth: A.big ? 64 : 54, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: C.line, backgroundColor: C.tertTint, justifyContent: "center" },
-  qtyNum: { fontFamily: F.head700, fontSize: 16, color: C.ink },
+  edit: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 8, paddingVertical: A.big ? 6 : 3, borderRadius: 999 },
+  editText: { fontFamily: F.body500, fontSize: A.big ? 13 : 11, color: C.primary },
   add: { gap: 10, padding: 12, borderRadius: R.lg, borderWidth: 1, borderColor: C.line, backgroundColor: C.bg },
   chip: { flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 3, paddingRight: 10, paddingVertical: 3, minHeight: A.big ? 44 : 36, borderRadius: 999, borderWidth: 1, borderColor: C.line, backgroundColor: C.sHigh },
 }));
