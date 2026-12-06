@@ -34,7 +34,7 @@ const PLACES: Record<string, Place[]> = {
   cardinal: [{ mode: "swim", x0: 96, x1: 240, y: 82, size: 40, dur: 6600, delay: 400, bob: 2, meander: -12 }],
   goby: [{ mode: "rest", x: 238, y: 196, size: 42 }],
   cleaner: [{ mode: "rest", x: 70, y: 170, size: 40, flip: true }],
-  turbo: [{ mode: "rest", x: 112, y: 142, size: 26 }],
+  turbo: [{ mode: "rest", x: 196, y: 199, size: 26 }],
   // Freshwater and planted
   neon: [
     { mode: "swim", x0: 14, x1: 386, y: 72, size: 28, dur: 8200, meander: 26 },
@@ -122,24 +122,43 @@ const IDLE: Record<string, { bob: number; breathe: number; rock: number }> = {
   nerite: { bob: 0.3, breathe: 0.015, rock: 0.8 },
 };
 
-/** A resting animal, idling on one clock shared by all resting animals (each at its own phase). */
-function Rester({ art, x, y, size, flip, clock, phase, ground, label, onPress }: { art: string; x: number; y: number; size: number; flip?: boolean; clock: { value: number }; phase: number; ground: boolean; label: string; onPress?: () => void }) {
+/** How far (canvas units, each way) and how fast each bottom dweller wanders. Speeds are multiples of 0.1 so the
+ *  movement loops seamlessly on the shared clock: 0.1 is one slow there-and-back every 34 seconds. */
+const ROAM: Record<string, { range: number; sp: number }> = {
+  goby: { range: 34, sp: 0.3 },
+  pleco: { range: 40, sp: 0.1 },
+  cleaner: { range: 30, sp: 0.2 },
+  amano: { range: 34, sp: 0.2 },
+  turbo: { range: 22, sp: 0.1 },
+  nerite: { range: 26, sp: 0.1 },
+  inv: { range: 22, sp: 0.1 },
+};
+export const roamOf = (art: string, kind: "fish" | "inv") => ROAM[art] || (kind === "inv" ? ROAM.inv : { range: 30, sp: 0.2 });
+
+/** A bottom dweller, on one clock shared by all of them (each at its own phase): it wanders slowly back and forth
+ *  over `roam` points, turning round smoothly at each end, while idling (gobies hop, plecos breathe, shrimp rock).
+ *  `dir` starts some going left and some going right. */
+function Rester({ art, x, y, size, roam, sp, dir, clock, phase, ground, label, onPress }: { art: string; x: number; y: number; size: number; roam: number; sp: number; dir: number; clock: { value: number }; phase: number; ground: boolean; label: string; onPress?: () => void }) {
   const m = IDLE[art] || { bob: 0.5, breathe: 0.02, rock: 1 };
   const h = (size * 32) / 48;
   const a = useAnimatedStyle(() => {
     const c = clock.value + phase;
+    const w = c * sp + dir;
+    const face = Math.max(-1, Math.min(1, Math.cos(w) * 2.5)); // +1 moving right, -1 moving left
     return {
       transform: [
+        { translateX: Math.sin(w) * roam },
         { translateY: -Math.max(0, Math.sin(c)) * m.bob },
         { rotate: `${Math.sin(c * 0.7) * m.rock}deg` },
-        { scaleX: flip ? -1 : 1 },
+        { scaleX: -face }, // the art faces left
         { scaleY: 1 + Math.sin(c * 1.9) * m.breathe },
       ] as Transform,
     };
   });
+  const sh = useAnimatedStyle(() => ({ transform: [{ translateX: Math.sin((clock.value + phase) * sp + dir) * roam }] }));
   return (
     <>
-      {ground ? <View pointerEvents="none" style={{ position: "absolute", left: x - size * 0.36, top: y - 2, width: size * 0.72, height: 4, borderRadius: size, backgroundColor: "rgba(4,14,26,0.16)" }} /> : null}
+      {ground ? <Animated.View pointerEvents="none" style={[{ position: "absolute", left: x - size * 0.36, top: y - 2, width: size * 0.72, height: 4, borderRadius: size, backgroundColor: "rgba(4,14,26,0.16)" }, sh]} /> : null}
       <Animated.View pointerEvents="box-none" style={[{ position: "absolute", left: x - size / 2, top: y - h, transformOrigin: "50% 100%" } as any, a]}>
         <Pressable onPress={onPress} disabled={!onPress} hitSlop={10} accessibilityRole="button" accessibilityLabel={label}>
           <CritterArt art={art} width={size} />
@@ -202,9 +221,6 @@ function reefLayers(): Layer[] {
       <Path d="M18 198c4-14 18-22 36-20 16-8 36-6 50 2 16-4 34 0 48 12 6 2 8 4 8 6z" fill="#4f4057" />
       {[[40, 160, 3], [66, 150, 2.4], [96, 146, 3], [120, 162, 2.4], [52, 182, 2.6], [140, 180, 2.2], [84, 172, 2]].map(([cx, cy, r], i) => <Circle key={i} cx={cx} cy={cy} r={r} fill="#8a6f86" />)}
       {/* mushroom corals and zoanthids */}
-      <Ellipse cx={116} cy={150} rx={9} ry={4} fill="#22c55e" /><Circle cx={116} cy={150} r={1.6} fill="#14532d" />
-      <Ellipse cx={130} cy={158} rx={7} ry={3.4} fill="#f472b6" /><Circle cx={130} cy={158} r={1.4} fill="#831843" />
-      {[[30, 150], [36, 154], [24, 156], [32, 160], [42, 160]].map(([cx, cy], i) => <G key={i}><Circle cx={cx} cy={cy} r={3} fill="#fb923c" /><Circle cx={cx} cy={cy} r={1.2} fill="#86efac" /></G>)}
       {/* right live rock, host to the anemone */}
       <Path d="M232 198c-2-22 10-38 28-42 8-12 28-16 40-6 16-4 32 6 36 22 10 6 14 16 12 26z" fill="#76607a" />
       <Path d="M236 198c8-12 22-16 38-14 14-6 32-4 46 4 12 0 22 4 28 10z" fill="#574660" />
@@ -212,13 +228,20 @@ function reefLayers(): Layer[] {
     </G> },
     // branching acropora, stiff: barely moves
     { sway: { x: 80, y: 134, deg: 1.2, dur: 5200 }, el: <Path d="M80 134l-8-18M80 134l2-22M80 134l12-16M74 122l-8-6M82 116l6-8M90 122l8-4M70 120l-2-8" stroke="#c084fc" strokeWidth={3} strokeLinecap="round" /> },
+    // toadstool leather coral on the left rock: a pale stalk and a soft cap fringed with polyps, swaying slowly
+    { sway: { x: 122, y: 152, deg: 3, dur: 4800, delay: 700, bend: true }, el: <G>
+      <Path d="M116 152c1-8 1-14-1-20h12c-2 6-2 12-1 20z" fill="#e9dcc0" />
+      <Path d="M100 132c0-9 10-15 21-15s21 6 21 15c-6 3-14 4-21 4s-15-1-21-4z" fill="#d8c79a" />
+      <Path d="M104 129c5-5 11-7 17-7s12 2 17 7" stroke="#f5ecd4" strokeWidth={1.2} fill="none" opacity={0.7} />
+      {Array.from({ length: 13 }).map((_, i) => { const x = 101 + i * 3.3; return <Path key={i} d={`M${x} ${132 + Math.sin(i) * 0.8}l${(i % 2 ? 1 : -1) * 0.8} 3.2`} stroke="#b9a36f" strokeWidth={1} strokeLinecap="round" />; })}
+    </G> },
     // the anemone the clownfish play in
     { sway: { x: 298, y: 156, deg: 5, dur: 2600 }, el: <Anemone x={298} y={152} /> },
     { el: <G>
       <Path d="M0 188c40-6 80 2 120-2s90-6 140 0 100 4 140-2V210H0z" fill="url(#reef-sand)" />
       <Path d="M20 198c14-3 26-3 40 0M90 202c16-3 30-3 46 0M210 200c14-3 28-3 42 0M300 204c16-3 30-3 44 0" stroke="#c9b68c" strokeWidth={1.2} strokeLinecap="round" opacity={0.7} />
-      <Circle cx={364} cy={196} r={12} fill="#a3e635" />
-      <Path d="M356 190c4 3 8-3 12 0s6 4 8 2M354 196c5 3 9-3 14 0s6 3 9 1M357 202c4 2 8-2 12 0" stroke="#4d7c0f" strokeWidth={1.2} fill="none" />
+      <Path d="M350 204c0-10 6-17 14-17s14 7 14 17z" fill="#c8a777" />
+      <Path d="M353 201c3-6 7-9 11-9M356 203c2-4 5-6 8-6s7 2 9 6M362 192c4 0 8 3 11 8M358 197c3-3 6-3 9-1" stroke="#8a6a44" strokeWidth={1} fill="none" strokeLinecap="round" />
       <Path d="M150 200c2-4 8-4 10 0z" fill="#fde68a" /><Path d="M228 204c2-3 6-3 8 0z" fill="#fecaca" />
       <Rect x={350} y={34} width={26} height={16} rx={5} fill="#0b1220" opacity={0.8} />
       <Circle cx={356} cy={42} r={4.2} fill="#1e293b" /><Circle cx={356} cy={42} r={1.4} fill="#475569" />
@@ -292,17 +315,6 @@ function Anubias({ x, y, k = 1 }: { x: number; y: number; k?: number }) {
   );
 }
 
-/** Java moss: soft fuzzy tufts. */
-function Moss({ pts }: { pts: [number, number, number][] }) {
-  return (
-    <G>
-      {pts.flatMap(([cx, cy, r], j) => Array.from({ length: 7 }).map((_, i) => (
-        <Circle key={`${j}-${i}`} cx={cx + (rnd(i, j + 5) - 0.5) * r * 2} cy={cy + (rnd(i, j + 9) - 0.5) * r} r={r * (0.35 + rnd(i, j + 13) * 0.3)} fill={i % 3 ? "#4d7c0f" : "#65a30d"} opacity={0.9} />
-      )))}
-    </G>
-  );
-}
-
 /** Cryptocoryne: a low rosette of wavy bronze-green leaves. */
 function Crypt({ x, y, k = 1 }: { x: number; y: number; k?: number }) {
   const cols = ["#6b7d2c", "#8a7a32", "#5d7a33", "#9a7b3c", "#73862f"];
@@ -362,14 +374,12 @@ function freshLayers(planted: boolean): Layer[] {
     { sway: { x: 340, y: 202, deg: -5, dur: 5100, bend: true, delay: 900 }, el: <Vallis x0={300} x1={384} n={planted ? 11 : 9} h={planted ? 160 : 150} salt={2} /> },
     { el: <G>
       <Driftwood small={planted} />
-      <Moss pts={planted ? [[88, 168, 6], [118, 150, 5], [140, 132, 5]] : [[60, 178, 6], [104, 154, 6], [142, 112, 5], [160, 98, 4]]} />
     </G> },
     // anubias tied to the wood
     { sway: { x: planted ? 104 : 132, y: planted ? 150 : 122, deg: 2.5, dur: 3300, delay: 400 }, el: <Anubias x={planted ? 104 : 132} y={planted ? 150 : 122} k={planted ? 0.8 : 1} /> },
     ...(planted ? [{ el: <G>
       <Path d="M176 200c-4-20 8-34 24-36 10-8 26-6 32 6 10 4 14 16 12 30z" fill="#6b7280" />
       <Path d="M186 184c8-4 16-2 22 4M204 174c8 0 14 4 18 10M214 192c6-2 12 0 16 4" stroke="#4b5563" strokeWidth={1.4} fill="none" />
-      <Moss pts={[[196, 166, 6], [222, 164, 5]]} />
     </G> }] : []),
     // Amazon sword, right-middle
     { sway: { x: 300, y: 202, deg: 3, dur: 4700, bend: true, delay: 1500 }, el: <Sword x={300} y={202} k={planted ? 0.8 : 0.95} /> },
@@ -384,9 +394,9 @@ function freshLayers(planted: boolean): Layer[] {
     { el: planted ? (
       <G>
         <Path d="M0 192c50-4 100 2 150-1s100-5 150 0 70 3 100 0V210H0z" fill="#2a2018" />
-        {Array.from({ length: 110 }).map((_, i) => {
-          const x = (i * 400) / 110 + rnd(i, 41) * 3;
-          return <Circle key={i} cx={x} cy={193.5 + rnd(i, 42) * 3} r={1.6 + rnd(i, 43) * 1.3} fill={["#4ade80", "#22c55e", "#86efac", "#16a34a"][i % 4]} />;
+        {Array.from({ length: 26 }).map((_, i) => {
+          const x = (i * 400) / 26 + rnd(i, 51) * 10, y = 196 + rnd(i, 52) * 8, r = 1.8 + rnd(i, 53) * 2;
+          return <Ellipse key={i} cx={x} cy={y} rx={r} ry={r * 0.6} fill={["#4a3b2c", "#5c4a38", "#3d3125"][i % 3]} />;
         })}
         <Heater />
       </G>
@@ -484,7 +494,9 @@ export function TankScene({ type, size = "m", stock, height = 210, onFish }: { t
       {w ? placed.map(({ art, p, key, c }) => p.mode === "swim" ? (
         <Swimmer key={key} art={art} label={`${c.name}, tap for details`} onPress={onFish ? () => onFish(c) : undefined} x0={px(p.x0)} x1={px(p.x1)} y={py(p.y)} size={p.size * k} dur={p.dur} delay={p.delay} bob={p.bob} meander={(p.meander || 0) * sc} />
       ) : (
-        <Rester key={key} art={art} label={`${c.name}, tap for details`} onPress={onFish ? () => onFish(c) : undefined} x={px(p.x)} y={py(p.y)} size={p.size * k} flip={p.flip} clock={clock} phase={key.length * 1.7 + p.x * 0.05} ground={p.y >= 188} />
+        <Rester key={key} art={art} label={`${c.name}, tap for details`} onPress={onFish ? () => onFish(c) : undefined} x={px(p.x)} y={py(p.y)} size={p.size * k}
+          roam={Math.max(0, Math.min(roamOf(c.art, c.kind).range, p.x - 14, VW - 14 - p.x)) * sc} sp={roamOf(c.art, c.kind).sp}
+          dir={(p.flip ? Math.PI : 0) + (Number(key.slice(-1)) % 2) * Math.PI + p.x * 0.013} clock={clock} phase={key.length * 1.7 + p.x * 0.05} ground={p.y >= 188} />
       )) : null}
     </View>
   );
