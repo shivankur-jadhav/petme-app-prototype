@@ -146,7 +146,8 @@ const LEGACY_ZONE_COST: Record<string, number> = { A: 12, B: 18, C: 24 };
 export const HST = 0.13;
 export const LABOUR = 32;
 export const SUPPLY = 0.1;
-/** Flat booking charge (no HST), paid when the customer books. The service charge is paid after the work. */
+/** Flat booking charge (no HST), paid when the customer books. When the visit goes ahead it counts toward the
+ *  service charge, so only the rest is paid after the work. Cancelled visits: refunded more than REFUND_HOURS ahead. */
 export const BOOKING_FEE = 25;
 /** The booking charge is refunded when the customer cancels more than this many hours before the arrival window starts. */
 export const REFUND_HOURS = 24;
@@ -173,7 +174,8 @@ export function quote(s: { service: ServiceId; type: TankType; size: SizeId; rec
   const bookFee = BOOKING_FEE;
   const bookTax = 0; // the booking charge has no HST; HST applies to the service charge only
   const bookTotal = round2(bookFee + bookTax);
-  return { svc, base, discAmt, km, travel, subtotal, tax, total, monthly, bookFee, bookTax, bookTotal, grand: round2(bookTotal + total) };
+  const due = round2(Math.max(0, total - bookTotal)); // after the visit: the service charge less the booking charge already paid
+  return { svc, base, discAmt, km, travel, subtotal, tax, total, monthly, bookFee, bookTax, bookTotal, due };
 }
 
 /** Start of the arrival window, as a timestamp. */
@@ -190,9 +192,11 @@ export function cancelPatch(b: Booking, by: "customer" | "petme", now = Date.now
 }
 export const restorePatch: Partial<Booking> = { status: "new", cancelledAt: undefined, bookRefunded: undefined };
 
-/** Booking charge (tax in) already paid, and the full amount for the visit. */
+/** Booking charge already paid; the full amount for the visit (the booking charge counts toward it, so it is the
+ *  service charge); and what is left to pay after the visit. */
 export const bookingPaid = (b: Booking) => b.bookTotal || 0;
-export const grandTotal = (b: Booking) => round2(bookingPaid(b) + (b.total || 0));
+export const grandTotal = (b: Booking) => round2(Math.max(b.total || 0, bookingPaid(b)));
+export const dueAfter = (b: Booking) => round2(Math.max(0, (b.total || 0) - bookingPaid(b)));
 /** What the customer has actually paid for a visit so far, after any refund. */
 export function paidSoFar(b: Booking) {
   if (b.status === "done") return grandTotal(b);
@@ -200,7 +204,7 @@ export function paidSoFar(b: Booking) {
   return bookingPaid(b);
 }
 /** Pre-tax revenue for a visit: service charge plus booking charge. */
-export const revenue = (b: Booking) => (b.subtotal || 0) + (b.bookFee || 0);
+export const revenue = (b: Booking) => b.subtotal || 0; // the booking charge is part of the service charge, not extra
 
 export function econ(b: Booking) {
   const svc = by(SERVICES, b.service);

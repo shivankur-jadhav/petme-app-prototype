@@ -9,7 +9,7 @@ import { MetricGrid, TabId } from "../components/visuals";
 import { TankPill, TankView, mediaCaption } from "../components/TankView";
 import { byNewest, useStore } from "../store";
 import { FishChips } from "../components/SpeciesThumb";
-import { Booking, RECUR, SERVICES, SIZES, TYPES, WINDOWS, by, fmtDate, cancelPatch, fmtDur, grandTotal, metricsFor, money, refundable, tasksFor } from "../data";
+import { Booking, RECUR, SERVICES, SIZES, TYPES, WINDOWS, by, fmtDate, cancelPatch, fmtDur, grandTotal, dueAfter, metricsFor, money, refundable, tasksFor } from "../data";
 
 export const STATUS: Record<string, [string, string]> = { new: ["Requested", "tert"], confirmed: ["Confirmed", "cyan"], done: ["Completed", "ok"], cancelled: ["Cancelled", "slate"] };
 export const StatusBadge = ({ s }: { s: string }) => <Badge text={STATUS[s]?.[0] || s} tone={STATUS[s]?.[1] || "slate"} dot pulse={s === "new" || s === "confirmed"} />;
@@ -30,7 +30,7 @@ export default function HistoryScreen({ openReport, go }: { openReport: (id: str
               <StatusBadge s={b.status} />
             </View>
             <View style={s.kv}>
-              {[["Date", fmtDate(b.date)], ["Reference", b.ref], ["Tank", tankLine(b)], b.status === "done" ? ["Total paid", money(grandTotal(b))] : ["Due after visit", money(b.total)]].map(([k, v]) => (
+              {[["Date", fmtDate(b.date)], ["Reference", b.ref], ["Tank", tankLine(b)], b.status === "done" ? ["Total paid", money(grandTotal(b))] : ["Due after visit", money(dueAfter(b))]].map(([k, v]) => (
                 <View key={k} style={s.kvCell}><Label>{k}</Label><Text style={[T.body, k === "Reference" && { fontFamily: F.mono }]}>{v}</Text></View>
               ))}
             </View>
@@ -146,7 +146,7 @@ export function ReportScreen({ id, onClose, go }: { id: string; onClose: () => v
                 <Ledger
                   rows={[["Booking charge", money(b.bookFee || 0)], ...bookHst]}
                   totalLabel="Paid at booking"
-                  totalSub="Refunded if you cancel more than 24 hours before the visit"
+                  totalSub="Comes off your service charge. Refunded if you cancel more than 24 hours before the visit"
                   total={money(b.bookTotal)}
                 />
               )}
@@ -154,10 +154,11 @@ export function ReportScreen({ id, onClose, go }: { id: string; onClose: () => v
             </>
           ) : null}
           <Ledger
-            rows={[["Service", money(b.base + (b.travel || 0))], ...(b.discAmt ? [["Plan discount", money(-b.discAmt), true] as [string, string, boolean]] : []), ["HST 13%", money(b.tax)]]}
+            rows={[["Service", money(b.base + (b.travel || 0))], ...(b.discAmt ? [["Plan discount", money(-b.discAmt), true] as [string, string, boolean]] : []), ["HST 13%", money(b.tax)],
+              ...(b.bookTotal && b.status !== "cancelled" ? [["Booking charge already paid", money(-b.bookTotal), true] as [string, string, boolean]] : [])]}
             totalLabel={done ? "Paid after visit" : b.status === "cancelled" ? "Service charge" : "Due after visit"}
-            totalSub={b.status === "cancelled" ? "Not charged, visit cancelled" : [b.recur !== "once" ? `${by(RECUR, b.recur)?.name} plan` : "One visit", done && b.bookTotal ? `${money(grandTotal(b))} in total` : ""].filter(Boolean).join(" · ")}
-            total={money(b.status === "cancelled" ? 0 : b.total)}
+            totalSub={b.status === "cancelled" ? "Not charged, visit cancelled" : [b.recur !== "once" ? `${by(RECUR, b.recur)?.name} plan` : "One visit", b.bookTotal ? `${money(grandTotal(b))} in total` : ""].filter(Boolean).join(" · ")}
+            total={money(b.status === "cancelled" ? 0 : dueAfter(b))}
           />
         </Panel>
 

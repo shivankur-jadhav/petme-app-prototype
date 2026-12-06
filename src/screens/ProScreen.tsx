@@ -6,7 +6,7 @@ import { Badge, Btn, Chips, Empty, Field, Label, Panel, Screen, Title, enter, ha
 import { TabId } from "../components/visuals";
 import { byNewest, useStore } from "../store";
 import { FishChips } from "../components/SpeciesThumb";
-import { Booking, TankMedia, LABOUR, RECUR, SERVICES, SUPPLY, WINDOWS, by, chemOf, cancelPatch, econ, BASE, TRAVEL_COST_PER_KM, fmtDate, grandTotal, restorePatch, metricsFor, money, money0, revenue, Tank, forTank, iso, stockOf, withStock, addToStock, stockChoices } from "../data";
+import { Booking, TankMedia, LABOUR, RECUR, SERVICES, SUPPLY, WINDOWS, by, chemOf, cancelPatch, econ, BASE, TRAVEL_COST_PER_KM, fmtDate, grandTotal, dueAfter, restorePatch, metricsFor, money, money0, revenue, Tank, forTank, iso, stockOf, withStock, addToStock, stockChoices } from "../data";
 import { StatusBadge, tankLine } from "./HistoryScreen";
 import { orderWhen } from "./LivestockScreen";
 import { Icon } from "../components/Icon";
@@ -156,7 +156,7 @@ export default function ProScreen({ openReport, go }: { openReport: (id: string)
                 ) : (
                   <Animated.View layout={layout} style={{ gap: 10 }}>
                     <Text style={{ fontFamily: F.mono, fontSize: 12, color: C.muted }}>
-                      {b.bookTotal ? <>Booking <Text style={{ color: C.ink }}>{money(b.bookTotal)}</Text> {b.status === "cancelled" ? (b.bookRefunded ? "refunded" : "kept") : "paid"} · </> : null}{b.status === "done" ? "Service" : "Due after"} <Text style={{ color: C.ink }}>{money(b.total)}</Text>{e ? <> · Margin <Text style={{ color: C.ink }}>{money0(e.margin)} ({Math.round(e.pct * 100)}%)</Text></> : null}
+                      {b.bookTotal ? <>Booking <Text style={{ color: C.ink }}>{money(b.bookTotal)}</Text> {b.status === "cancelled" ? (b.bookRefunded ? "refunded" : "kept") : "paid"} · </> : null}{b.status === "done" ? "Rest paid" : "Due after"} <Text style={{ color: C.ink }}>{money(b.status === "cancelled" ? 0 : dueAfter(b))}</Text>{e ? <> · Margin <Text style={{ color: C.ink }}>{money0(e.margin)} ({Math.round(e.pct * 100)}%)</Text></> : null}
                     </Text>
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                       {b.status === "new" ? <><Btn small label="Confirm" onPress={() => { patchBooking(b.id, { status: "confirmed" }); haptic.success(); }} /><Btn small kind="danger" label="Decline" confirm="Tap again to decline" onPress={() => patchBooking(b.id, cancelPatch(b, "petme"))} /></> : null}

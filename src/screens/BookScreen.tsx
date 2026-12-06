@@ -76,7 +76,7 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
         </Animated.View>
         <Text style={[T.h1, { fontFamily: F.mono, textAlign: "center" }]}>{b.ref}</Text>
         <Text style={[T.body, { textAlign: "center" }]}>{by(SERVICES, b.service)!.name} on {fmtDate(b.date)}, {by(WINDOWS, b.win)!.name}, in {b.city}.</Text>
-        <Text style={[T.small, { textAlign: "center" }]}>Booking charge of {money(b.bookTotal || 0)} paid. We will confirm your arrival window by text or phone.</Text>
+        <Text style={[T.small, { textAlign: "center" }]}>Booking charge of {money(b.bookTotal || 0)} paid, and it comes off your service charge. We will confirm your arrival window by text or phone.</Text>
         <Btn label="View visit details" onPress={() => { closeSheet(); openReport(b.id); }} />
         <Btn label="Done" kind="sec" onPress={closeSheet} />
       </View>
@@ -229,16 +229,18 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
             totalSub="Charged when you book"
             total={money(q.bookTotal)}
           />
+          <Text style={[T.small, { marginTop: -2 }]}>This isn't an extra fee. When your visit goes ahead, the {money(q.bookTotal)} comes off your service charge. If you cancel more than 24 hours before the visit, it's refunded in full. Cancel within 24 hours and it isn't refunded.</Text>
           <View style={{ height: 6 }} />
           <Ledger
             rows={[
               [`Service: ${q.svc.name}`, money(q.base + q.travel)],
               ...(q.discAmt ? [["Plan discount", money(-q.discAmt), true] as [string, string, boolean]] : []),
               ["HST 13%", money(q.tax)],
+              ["Booking charge already paid", money(-q.bookTotal), true],
             ]}
-            totalLabel={q.monthly ? "Service, per visit" : "Due after visit"}
-            totalSub={q.monthly ? `Paid after each visit. About ${money(q.monthly)} per month on this plan` : "Paid once the work is done"}
-            total={money(q.total)}
+            totalLabel={q.monthly ? "Due after the first visit" : "Due after visit"}
+            totalSub={q.monthly ? `Service ${money(q.total)}, less the booking charge. Then ${money(q.total)} after each visit, about ${money(q.monthly)} a month` : `Service ${money(q.total)}, less the ${money(q.bookTotal)} you paid when booking`}
+            total={money(q.due)}
           />
         </Panel>
 
@@ -246,7 +248,7 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
           <Btn label={`Confirm and pay ${money(q.bookTotal)}`} icon="cal" onPress={submit} />
         </Animated.View>
         {err ? <Animated.Text entering={FadeIn} style={{ color: C.crit, fontFamily: F.body500, textAlign: "center", marginTop: -6 }}>{err}</Animated.Text> : null}
-        <Text style={[T.small, { textAlign: "center", marginTop: -6 }]}>You pay the {money(q.bookTotal)} booking charge now and the service charge after the visit. Cancel more than 24 hours before the visit and the booking charge is refunded.</Text>
+        <Text style={[T.small, { textAlign: "center", marginTop: -6 }]}>You pay {money(q.bookTotal)} now and the rest, {money(q.due)}, after the visit. Cancel more than 24 hours before the visit and the {money(q.bookTotal)} is refunded.</Text>
       </Screen>
     </KeyboardAvoidingView>
   );

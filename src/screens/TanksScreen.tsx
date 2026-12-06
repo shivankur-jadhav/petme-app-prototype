@@ -10,7 +10,7 @@ import { forgetMedia, latestTankMedia, pickTankMedia } from "../media";
 import { MetricGrid, TabId } from "../components/visuals";
 import { useFishViewer } from "../components/FishViewer";
 import { useStore } from "../store";
-import { RECUR, SAMPLE_READINGS, SERVICES, SIZES, TYPES, stockOf, withStock, addToStock, changeQty, stockChoices, WINDOWS, by, chemOf, fmtDate, iso, metricsFor, money, todayIso, forTank, fishRecord, Critter, SizeId, Tank, TankType } from "../data";
+import { dueAfter, RECUR, SAMPLE_READINGS, SERVICES, SIZES, TYPES, stockOf, withStock, addToStock, changeQty, stockChoices, WINDOWS, by, chemOf, fmtDate, iso, metricsFor, money, todayIso, forTank, fishRecord, Critter, SizeId, Tank, TankType } from "../data";
 
 export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void; openReport: (id: string) => void }) {
   const openFish = useFishViewer();
@@ -215,7 +215,7 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
         {next ? (
           <>
             <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 10 }}>
-              {[["Service", by(SERVICES, next.service)!.name], ["When", `${fmtDate(next.date)}, ${by(WINDOWS, next.win)!.start}`], ["Reference", next.ref], ["Due after visit", money(next.total)]].map(([k, v]) => (
+              {[["Service", by(SERVICES, next.service)!.name], ["When", `${fmtDate(next.date)}, ${by(WINDOWS, next.win)!.start}`], ["Reference", next.ref], ["Due after visit", money(dueAfter(next))]].map(([k, v]) => (
                 <View key={k} style={{ width: "50%", paddingRight: 8 }}><Label>{k}</Label><Text style={T.body}>{v}</Text></View>
               ))}
             </View>
