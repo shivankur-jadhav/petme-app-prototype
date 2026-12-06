@@ -14,7 +14,7 @@ const COL = { flexGrow: 0, flexShrink: 0, flexBasis: "auto" } as const;
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export default function ProfileScreen({ onClose, go }: { onClose: () => void; go: (t: TabId) => void }) {
-  const { profile, setProfile, bookings, tank, toast, themePref, setThemePref, access, setAccess } = useStore();
+  const { profile, setProfile, bookings, tank, toast, themePref, setThemePref, access, setAccess, setHelpOpen } = useStore();
   const ins = useSafeAreaInsets();
   const [d, setD] = useState<Profile>(profile);
   const [err, setErr] = useState("");
@@ -103,6 +103,12 @@ export default function ProfileScreen({ onClose, go }: { onClose: () => void; go
             <SecHeader title="Notifications" icon="signal" />
             <Check label="Text me when the technician is 15 minutes away" value={d.smsEta} onChange={(v) => set({ smsEta: v })} />
             <Check label="Remind me the day before a visit" value={d.reminders} onChange={(v) => set({ reminders: v })} />
+          </Panel>
+
+          <Panel index={5}>
+            <SecHeader title="Help & support" icon="help" right={<Badge text="24/7" tone="ok" dot />} />
+            <Text style={T.small}>Chat, call or email us any time. Also: about PetMe, reviews, questions and careers.</Text>
+            <Btn small kind="sec" icon="chat" label="Open help & contact" onPress={() => { onClose(); setHelpOpen(true); }} />
           </Panel>
 
           <Panel index={5}>

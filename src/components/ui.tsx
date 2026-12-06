@@ -255,7 +255,7 @@ export function Empty({ title, text, children }: { title: string; text: string; 
 }
 
 export function AppBar() {
-  const { bookings, profile, setProfileOpen } = useStore();
+  const { bookings, profile, setProfileOpen, setHelpOpen } = useStore();
   const mono = initials(profile.name);
   const open = bookings.filter((b) => b.status === "new" || b.status === "confirmed").length;
   return (
@@ -270,10 +270,15 @@ export function AppBar() {
           </View>
         </View>
       </View>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <Press onPress={() => setHelpOpen(true)} accessibilityRole="button" accessibilityLabel="Help and contact" style={st.avatar}>
+        <Icon name="help" size={20} color={C.primary} />
+      </Press>
       <Press onPress={() => setProfileOpen(true)} accessibilityRole="button" accessibilityLabel="Your profile" style={st.avatar}>
         <Text style={{ fontFamily: F.head600, color: C.ink }}>{mono || "Me"}</Text>
         {!profile.since ? <View style={st.avatarDot} /> : null}
       </Press>
+      </View>
     </View>
   );
 }

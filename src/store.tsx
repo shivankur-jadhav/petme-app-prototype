@@ -18,6 +18,8 @@ type Store = {
   wish: string[];
   profile: Profile;
   profileOpen: boolean;
+  helpOpen: boolean;
+  setHelpOpen: (open: boolean) => void;
   themePref: ThemePref;
   access: Access;
   toastMsg: { id: number; text: string } | null;
@@ -53,6 +55,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [profile, setProfileState] = useState<Profile>(EMPTY_PROFILE);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [themePref, setThemePref] = useState<ThemePref>("system");
   const [access, setAccessState] = useState<Access>(DEFAULT_ACCESS);
   const [toastMsg, setToast] = useState<{ id: number; text: string } | null>(null);
@@ -114,6 +117,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     setProfile: (p) => setProfileState((prev) => ({ ...prev, ...p, since: prev.since || Date.now() })),
     setProfileOpen,
+    helpOpen, setHelpOpen,
     addBooking: (b) => setBookings((prev) => [b, ...prev]),
     patchBooking: (id, p) => setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, ...p } : b))),
     removeBooking: (id) => setBookings((prev) => prev.filter((b) => b.id !== id)),
@@ -125,7 +129,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     clearWish: () => setWish([]),
     loadExamples: () => setBookings((prev) => [...exampleBookings(), ...prev]),
     clearExamples: () => setBookings((prev) => prev.filter((b) => !b.example)),
-  }), [ready, tank, tanks, activeId, bookings, orders, wish, profile, profileOpen, themePref, access, toastMsg, toast]);
+  }), [ready, tank, tanks, activeId, bookings, orders, wish, profile, profileOpen, helpOpen, themePref, access, toastMsg, toast]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -16,9 +16,10 @@ import HistoryScreen, { ReportScreen } from "./src/screens/HistoryScreen";
 import LivestockScreen from "./src/screens/LivestockScreen";
 import ProScreen from "./src/screens/ProScreen";
 import ProfileScreen from "./src/screens/ProfileScreen";
+import HelpScreen from "./src/screens/HelpScreen";
 
 function Shell() {
-  const { ready, bookings, wish, profileOpen, setProfileOpen, themePref, access } = useStore();
+  const { ready, bookings, wish, profileOpen, setProfileOpen, helpOpen, setHelpOpen, themePref, access } = useStore();
   // Resolve the light/dark choice and apply it before anything below renders, so every screen
   // reads the right palette from `C` on this render.
   const scheme = useColorScheme();
@@ -29,7 +30,7 @@ function Shell() {
   const [reportId, setReportId] = useState<string | null>(null);
   const [sheet, setSheet] = useState<React.ReactNode>(null);
 
-  const go = useCallback((t: TabId) => { setReportId(null); setProfileOpen(false); setTab(t); }, []);
+  const go = useCallback((t: TabId) => { setReportId(null); setProfileOpen(false); setHelpOpen(false); setTab(t); }, []);
   const openReport = useCallback((id: string) => setReportId(id), []);
   const closeSheet = useCallback(() => setSheet(null), []);
 
@@ -38,12 +39,13 @@ function Shell() {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       if (sheet) { setSheet(null); return true; }
       if (reportId) { setReportId(null); return true; }
+      if (helpOpen) { setHelpOpen(false); return true; }
       if (profileOpen) { setProfileOpen(false); return true; }
       if (tab !== "tanks") { setTab("tanks"); return true; }
       return false;
     });
     return () => sub.remove();
-  }, [sheet, reportId, profileOpen, tab]);
+  }, [sheet, reportId, profileOpen, helpOpen, tab]);
 
   if (!ready) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
@@ -63,6 +65,7 @@ function Shell() {
       {profileOpen ? <ProfileScreen onClose={() => setProfileOpen(false)} go={go} /> : null}
       {reportId ? <ReportScreen id={reportId} onClose={() => setReportId(null)} go={go} /> : null}
       <TabBar value={tab} onChange={go} badges={{ pro: open || undefined, livestock: wish.length || undefined }} />
+      {helpOpen ? <HelpScreen onClose={() => setHelpOpen(false)} go={go} /> : null}
       <Sheet open={!!sheet} onClose={closeSheet}>{sheet}</Sheet>
       <Toast />
     </View>
