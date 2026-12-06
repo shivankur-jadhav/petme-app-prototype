@@ -1,5 +1,5 @@
 import React from "react";
-import Svg, { Circle, ClipPath, Defs, G, Path } from "react-native-svg";
+import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, RadialGradient, Stop } from "react-native-svg";
 import { FALLBACK, Part, SPECIES } from "./speciesArt";
 import { C } from "../theme";
 
@@ -80,30 +80,88 @@ export function Icon({ name, size = 20, color = C.ink, width = 1.7 }: { name: st
   );
 }
 
-/** Drawn species illustration (see speciesArt.ts). `art` is a key of SPECIES. */
-export function CritterArt({ art, width = 40 }: { art: string; width?: number }) {
+// Shared detail for the realistic look (canvas 48 x 32): staggered scale arcs, and fin rays fanning out from
+// the body's centre (clipped to the fins, so each fin gets rays that follow its own direction).
+const SCALES = (() => {
+  let d = "";
+  for (let r = 0, y = 5; y < 30; y += 2.6, r++) for (let x = 11 + (r % 2) * 1.5; x < 42; x += 3) d += `M${x} ${y}a1.5 1.5 0 0 0 3 0`;
+  return d;
+})();
+const RAYS = (() => {
+  let d = "";
+  for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2; d += `M24 16L${(24 + Math.cos(a) * 30).toFixed(1)} ${(16 + Math.sin(a) * 30).toFixed(1)}`; }
+  return d;
+})();
+const INVERTEBRATES = new Set(["cleaner", "amano", "turbo", "nerite", "inv"]);
+
+/** Drawn species illustration (see speciesArt.ts). `art` is a key of SPECIES.
+ *  `real` adds the lifelike look used in the tank: see-through fins with rays, shading from a dark back to a
+ *  pale belly, a soft sheen, scales, gill cover and lateral line, and an eye with an iris and a catch-light. */
+export function CritterArt({ art, width = 40, real = false }: { art: string; width?: number; real?: boolean }) {
   const s = SPECIES[art] || SPECIES[FALLBACK];
-  const clip = "clip-" + art + "-" + width;
+  const id = art + "-" + Math.round(width) + (real ? "-r" : "");
+  const clip = "clip-" + id;
+  const fish = real && !INVERTEBRATES.has(art);
   const fin = (p: Part, i: number) =>
     p.stroke ? <Path key={i} d={p.d} fill="none" stroke={p.stroke} strokeWidth={p.w || 1} strokeLinecap="round" strokeLinejoin="round" opacity={p.o ?? 1} />
-      : <Path key={i} d={p.d} fill={p.fill} stroke={s.line} strokeWidth={0.7} strokeLinejoin="round" opacity={p.o ?? 1} />;
+      : <Path key={i} d={p.d} fill={p.fill} stroke={s.line} strokeWidth={real ? 0.35 : 0.7} strokeOpacity={real ? 0.5 : 1} strokeLinejoin="round" opacity={(p.o ?? 1) * (fish ? 0.72 : 1)} />;
   const mark = (p: Part, i: number) => (
     <Path key={i} d={p.d} fill={p.fill || "none"} stroke={p.stroke} strokeWidth={p.stroke ? p.w || 1 : 0} strokeLinecap="round" strokeLinejoin="round" opacity={p.o ?? 1} />
   );
+  const finParts = [...(s.behind || []), ...(s.front || [])].filter((p) => !p.stroke);
   const [ex, ey, er = 1.9] = s.eye;
   return (
     <Svg width={width} height={(width * 32) / 48} viewBox="0 0 48 32">
-      <Defs><ClipPath id={clip}><Path d={s.body} /></ClipPath></Defs>
+      <Defs>
+        <ClipPath id={clip}><Path d={s.body} /></ClipPath>
+        {real ? (
+          <>
+            {fish && finParts.length ? <ClipPath id={"fins-" + id}>{finParts.map((p, i) => <Path key={i} d={p.d} />)}</ClipPath> : null}
+            <LinearGradient id={"shade-" + id} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#020617" stopOpacity="0.42" />
+              <Stop offset="0.45" stopColor="#020617" stopOpacity="0" />
+              <Stop offset="0.72" stopColor="#FFFFFF" stopOpacity="0.08" />
+              <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0.3" />
+            </LinearGradient>
+            <LinearGradient id={"depth-" + id} x1="0" y1="0" x2="1" y2="0">
+              <Stop offset="0.35" stopColor="#020617" stopOpacity="0" />
+              <Stop offset="1" stopColor="#020617" stopOpacity="0.28" />
+            </LinearGradient>
+            <RadialGradient id={"sheen-" + id} cx="0.3" cy="0.36" rx="0.32" ry="0.2">
+              <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0.5" />
+              <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
+            </RadialGradient>
+          </>
+        ) : null}
+      </Defs>
       {(s.behind || []).map(fin)}
+      {fish && finParts.length ? <Path d={RAYS} clipPath={`url(#fins-${id})`} stroke={s.line} strokeWidth={0.3} strokeOpacity={0.45} fill="none" /> : null}
       <Path d={s.body} fill={s.base} />
       <G clipPath={`url(#${clip})`}>
         {(s.marks || []).map(mark)}
         {(s.dots || []).map(([x, y, r, f], i) => <Circle key={i} cx={x} cy={y} r={r} fill={f} />)}
+        {fish ? <Path d={SCALES} fill="none" stroke="#020617" strokeWidth={0.28} strokeOpacity={0.16} /> : null}
+        {real ? <Path d={s.body} fill={`url(#shade-${id})`} /> : null}
+        {real ? <Path d={s.body} fill={`url(#depth-${id})`} /> : null}
+        {fish ? <Path d={`M${ex + er + 2.6} ${ey - 5.5}q2.4 5.5 0 11`} fill="none" stroke="#020617" strokeWidth={0.45} strokeOpacity={0.35} strokeLinecap="round" /> : null}
+        {fish ? <Path d={`M${ex + er + 3.5} ${ey - 1.5}C${ex + 12} ${ey - 3} ${ex + 22} ${ey - 2} 44 ${ey}`} fill="none" stroke="#FFFFFF" strokeWidth={0.3} strokeOpacity={0.3} strokeDasharray="0.8 0.8" /> : null}
+        {real ? <Path d={s.body} fill={`url(#sheen-${id})`} /> : null}
       </G>
-      <Path d={s.body} fill="none" stroke={s.line} strokeWidth={0.9} strokeLinejoin="round" />
+      <Path d={s.body} fill="none" stroke={s.line} strokeWidth={real ? 0.5 : 0.9} strokeOpacity={real ? 0.55 : 1} strokeLinejoin="round" />
       {(s.front || []).map(fin)}
-      <Circle cx={ex} cy={ey} r={er} fill="#F8FAFC" />
-      <Circle cx={ex - er * 0.15} cy={ey} r={er * 0.58} fill="#0B1220" />
+      {real ? (
+        <>
+          <Circle cx={ex} cy={ey} r={er * 1.05} fill="#0B1220" opacity={0.5} />
+          <Circle cx={ex} cy={ey} r={er} fill={fish ? "#E2C98A" : "#F8FAFC"} />
+          <Circle cx={ex - er * 0.12} cy={ey + er * 0.05} r={er * 0.62} fill="#05080F" />
+          <Circle cx={ex - er * 0.38} cy={ey - er * 0.32} r={er * 0.22} fill="#FFFFFF" opacity={0.9} />
+        </>
+      ) : (
+        <>
+          <Circle cx={ex} cy={ey} r={er} fill="#F8FAFC" />
+          <Circle cx={ex - er * 0.15} cy={ey} r={er * 0.58} fill="#0B1220" />
+        </>
+      )}
     </Svg>
   );
 }
