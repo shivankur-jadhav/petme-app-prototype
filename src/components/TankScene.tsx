@@ -106,7 +106,7 @@ function Swimmer({ art, x0, x1, y, size, dur, delay = 0, bob = 4, meander = 0, l
   return (
     <Animated.View style={[{ position: "absolute", left: 0, top: y - (size * 32) / 48 / 2 }, a]}>
       <Pressable onPress={onPress} disabled={!onPress} hitSlop={12} accessibilityRole="button" accessibilityLabel={label}>
-        <CritterArt art={art} width={size} real />
+        <CritterArt art={art} width={size} />
       </Pressable>
     </Animated.View>
   );
@@ -142,7 +142,7 @@ function Rester({ art, x, y, size, flip, clock, phase, ground, label, onPress }:
       {ground ? <View pointerEvents="none" style={{ position: "absolute", left: x - size * 0.36, top: y - 2, width: size * 0.72, height: 4, borderRadius: size, backgroundColor: "rgba(4,14,26,0.16)" }} /> : null}
       <Animated.View pointerEvents="box-none" style={[{ position: "absolute", left: x - size / 2, top: y - h, transformOrigin: "50% 100%" } as any, a]}>
         <Pressable onPress={onPress} disabled={!onPress} hitSlop={10} accessibilityRole="button" accessibilityLabel={label}>
-          <CritterArt art={art} width={size} real />
+          <CritterArt art={art} width={size} />
         </Pressable>
       </Animated.View>
     </>
