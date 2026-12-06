@@ -257,7 +257,7 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
                     <Text style={T.small}>{s.role}</Text>
                     {fishPhotos[s.name] || s.byCustomer ? <Text style={[T.small, { color: C.primary, fontSize: 11 }]}>{[s.byCustomer ? "Added by you" : "", fishPhotos[s.name] ? "Your photo" : ""].filter(Boolean).join(" · ")}</Text> : null}
                   </View>
-                  <View style={{ alignItems: "center", gap: 4 }}>
+                  <View style={{ alignItems: "center", gap: A.big ? 12 : 10 }}>
                     <Badge text={`Qty ${s.qty}`} tone="tert" />
                     {/* a small Edit under the quantity opens − / + for it */}
                     <Press onPress={() => { haptic.tap(); setQtyFor(qtyFor === s.name ? null : s.name); setPhotoFor(null); }} scaleTo={0.94}
