@@ -229,7 +229,7 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
             totalSub="Charged when you book"
             total={money(q.bookTotal)}
           />
-          <Text style={[T.small, { marginTop: -2 }]}>This isn't an extra fee. When your visit goes ahead, the {money(q.bookTotal)} comes off your service charge. If you cancel more than 24 hours before the visit, it's refunded in full. Cancel within 24 hours and it isn't refunded.</Text>
+          <Text style={[T.small, { marginTop: -2 }]}>The {money(q.bookTotal)} reserves your visit and a technician's time for you, and it is applied in full to your service charge, so your total stays the same. If your plans change, let us know more than 24 hours before your visit and we will refund it in full. For changes within 24 hours, it covers the time we set aside for you.</Text>
           <View style={{ height: 6 }} />
           <Ledger
             rows={[
@@ -248,7 +248,7 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
           <Btn label={`Confirm and pay ${money(q.bookTotal)}`} icon="cal" onPress={submit} />
         </Animated.View>
         {err ? <Animated.Text entering={FadeIn} style={{ color: C.crit, fontFamily: F.body500, textAlign: "center", marginTop: -6 }}>{err}</Animated.Text> : null}
-        <Text style={[T.small, { textAlign: "center", marginTop: -6 }]}>You pay {money(q.bookTotal)} now and the rest, {money(q.due)}, after the visit. Cancel more than 24 hours before the visit and the {money(q.bookTotal)} is refunded.</Text>
+        <Text style={[T.small, { textAlign: "center", marginTop: -6 }]}>You pay {money(q.bookTotal)} now to reserve your visit and the remaining {money(q.due)} after it. Cancellations more than 24 hours ahead are refunded in full.</Text>
       </Screen>
     </KeyboardAvoidingView>
   );

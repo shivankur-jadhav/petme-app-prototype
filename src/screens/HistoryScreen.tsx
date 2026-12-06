@@ -138,8 +138,8 @@ export function ReportScreen({ id, onClose, go }: { id: string; onClose: () => v
               {b.status === "cancelled" ? (
                 <Ledger
                   rows={[["Booking charge", money(b.bookFee || 0)], ...bookHst, ...(b.bookRefunded ? [["Refunded", money(-b.bookTotal), true] as [string, string, boolean]] : [])]}
-                  totalLabel={b.bookRefunded ? "Booking charge refunded" : "Booking charge kept"}
-                  totalSub={b.bookRefunded ? "Visit cancelled more than 24 hours ahead" : "Visit cancelled less than 24 hours ahead"}
+                  totalLabel={b.bookRefunded ? "Booking charge refunded" : "Booking charge applied"}
+                  totalSub={b.bookRefunded ? "Visit cancelled more than 24 hours ahead" : "Covers the time reserved for your visit"}
                   total={money(b.bookRefunded ? 0 : b.bookTotal)}
                 />
               ) : (
@@ -166,13 +166,13 @@ export function ReportScreen({ id, onClose, go }: { id: string; onClose: () => v
           <Animated.View entering={FadeIn.delay(400)} style={{ gap: 8 }}>
             {b.bookTotal ? (
               <Text style={[T.small, { textAlign: "center" }]}>
-                {refundable(b) ? `Cancel now and your ${money(b.bookTotal)} booking charge is refunded.` : `The visit is less than 24 hours away, so the ${money(b.bookTotal)} booking charge is not refunded.`}
+                {refundable(b) ? `Cancel now and your ${money(b.bookTotal)} booking charge is refunded.` : `Your visit is less than 24 hours away, so the ${money(b.bookTotal)} booking charge covers the time reserved for you.`}
               </Text>
             ) : null}
             <Btn label="Cancel this visit" kind="danger" confirm="Tap again to cancel visit" onPress={() => {
               const p = cancelPatch(b, "customer");
               patchBooking(b.id, p); haptic.soft();
-              toast(!b.bookTotal ? "Visit cancelled." : p.bookRefunded ? "Visit cancelled. Booking charge refunded." : "Visit cancelled. Booking charge kept.");
+              toast(!b.bookTotal ? "Visit cancelled." : p.bookRefunded ? "Visit cancelled. Booking charge refunded." : "Visit cancelled. The booking charge covers the reserved time.");
             }} />
           </Animated.View>
         ) : null}
