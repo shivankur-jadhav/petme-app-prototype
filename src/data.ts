@@ -10,7 +10,9 @@ export type Status = "new" | "confirmed" | "done" | "cancelled";
 export type TankMedia = { uri: string; kind: "video" | "image"; addedAt: number; by: "customer" | "technician"; ref?: string };
 
 /** `fishPhotos`: photos of the customer's own fish, keyed by species name; they replace the stock photo. */
-export type Tank = { id: string; name: string; type: TankType; size: SizeId; sample: boolean; media?: TankMedia; fishPhotos?: Record<string, TankMedia> };
+/** `stock`: the customer's own livestock list for this tank, once they (or a technician) have edited it; `stockChem` is the
+ *  water it was kept for. Until then the tank shows the sample list (see `stockOf`). */
+export type Tank = { id: string; name: string; type: TankType; size: SizeId; sample: boolean; media?: TankMedia; fishPhotos?: Record<string, TankMedia>; stock?: Critter[]; stockChem?: "fresh" | "salt" };
 /** Does this booking belong to this tank? Older bookings have no tankId, so they match by name. */
 export const forTank = (b: { tankId?: string; tankName?: string }, t: Tank) => (b.tankId ? b.tankId === t.id : (b.tankName || "") === t.name);
 
@@ -249,6 +251,9 @@ export type Health = "good" | "watch" | "sick";
 export type Critter = {
   name: string; kind: "fish" | "inv"; qty: number; role: string; color: string; art: string; wiki: string[];
   ageAtAdd: number; addedMonthsAgo: number; health: Health; healthNote: string;
+  /** Customer changes, shown to the technician: `byCustomer` added by the customer, `addedAt` when (replaces
+   *  addedMonthsAgo), `was` the quantity before the customer first changed it, `changedAt` the last change. */
+  byCustomer?: boolean; addedAt?: number; was?: number; changedAt?: number;
 };
 export const STOCK: Record<"fresh" | "salt", Critter[]> = {
   salt: [
@@ -266,17 +271,53 @@ export const STOCK: Record<"fresh" | "salt", Critter[]> = {
     { name: "Nerite snails", kind: "inv", qty: 3, role: "Glass and rock grazers", color: "#B45309", art: "nerite", wiki: ["Vittina natalensis", "Zebra nerite", "Neritidae"], ageAtAdd: 5, addedMonthsAgo: 8, health: "good", healthNote: "Active, with no shell damage." },
   ],
 };
+/** The livestock list for a tank: the customer's own list once edited, the sample list before that. A tank whose
+ *  water type changed after editing starts with an empty list for the new water. */
+export const stockOf = (t: Tank): Critter[] => {
+  const chem = chemOf(t.type);
+  if (!t.stock) return STOCK[chem];
+  return t.stockChem === chem ? t.stock : [];
+};
+/** Species the customer can add from the list, for the tank's water: the ones in the sample lists and the suggestions. */
+export function stockChoices(chem: "fresh" | "salt"): Critter[] {
+  const ideas: Critter[] = IDEAS[chem].map((f) => ({
+    name: f.name, kind: "fish", qty: 1, role: f.tags.join(", "), color: f.color, art: f.id, wiki: f.wiki,
+    ageAtAdd: 3, addedMonthsAgo: 0, health: "good", healthNote: "",
+  }));
+  return [...STOCK[chem].map((c) => ({ ...c })), ...ideas];
+}
+/** A species the customer just added: their record starts today, in good health until a technician checks. */
+export function newCritter(from: Critter | { name: string; kind: "fish" | "inv" }, qty: number): Critter {
+  const base: Critter = "art" in from ? from : { name: from.name, kind: from.kind, qty, role: from.kind === "fish" ? "Fish" : "Invertebrate", color: "#94A3B8", art: from.kind === "fish" ? "fish" : "inv", wiki: [from.name], ageAtAdd: 3, addedMonthsAgo: 0, health: "good", healthNote: "" };
+  const now = Date.now();
+  return { ...base, qty, ageAtAdd: 3, addedMonthsAgo: 0, addedAt: now, changedAt: now, byCustomer: true, was: undefined, health: "good", healthNote: "Added by you. Your technician will check on them at the next visit." };
+}
+/** The tank with a new livestock list (saved for its current water type). */
+export const withStock = (t: Tank, stock: Critter[]): Tank => ({ ...t, stock, stockChem: chemOf(t.type) });
+/** Add animals to a list: more of a species already there, or a new row. `who` marks who made the change. */
+export function addToStock(stock: Critter[], c: Critter, qty: number): Critter[] {
+  const have = stock.find((x) => x.name.toLowerCase() === c.name.toLowerCase());
+  if (have) return stock.map((x) => (x === have ? changeQty(x, x.qty + qty) : x));
+  return [...stock, newCritter(c, qty)];
+}
+/** A customer's change of quantity, remembering what it was so the technician can see it. */
+export const changeQty = (c: Critter, qty: number): Critter =>
+  ({ ...c, qty, was: c.byCustomer ? undefined : c.was ?? c.qty, changedAt: Date.now() });
+/** Months since a customer change, rounded down. */
+const monthsSince = (t: number) => Math.max(0, Math.floor((Date.now() - t) / (30.44 * 864e5)));
+
 /** The customer's own animals of one species, as shown when they tap one: estimated age, time in the tank, health. */
 export function fishRecord(c: Critter) {
   const months = (n: number) => {
     const y = Math.floor(n / 12), m = n % 12;
     return [y ? `${y} year${y > 1 ? "s" : ""}` : "", m ? `${m} month${m > 1 ? "s" : ""}` : ""].filter(Boolean).join(" ") || "Under a month";
   };
-  const since = new Date(); since.setMonth(since.getMonth() - c.addedMonthsAgo);
+  const inMonths = c.addedAt ? monthsSince(c.addedAt) : c.addedMonthsAgo;
+  const since = c.addedAt ? new Date(c.addedAt) : new Date(); if (!c.addedAt) since.setMonth(since.getMonth() - c.addedMonthsAgo);
   return {
-    age: "About " + months(c.ageAtAdd + c.addedMonthsAgo).toLowerCase().replace(/^under/, "under"),
+    age: "About " + months(c.ageAtAdd + inMonths).toLowerCase().replace(/^under/, "under"),
     since: `${MON[since.getMonth()]} ${since.getFullYear()}`,
-    inTank: months(c.addedMonthsAgo),
+    inTank: months(inMonths),
     health: c.health,
     note: c.healthNote,
     qty: c.qty,

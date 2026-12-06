@@ -6,7 +6,7 @@ import { Badge, Btn, Chips, Empty, Field, Label, Panel, Screen, Title, enter, ha
 import { TabId } from "../components/visuals";
 import { byNewest, useStore } from "../store";
 import { FishChips } from "../components/SpeciesThumb";
-import { Booking, TankMedia, LABOUR, RECUR, SERVICES, SUPPLY, WINDOWS, by, chemOf, cancelPatch, econ, BASE, TRAVEL_COST_PER_KM, fmtDate, grandTotal, restorePatch, metricsFor, money, money0, revenue } from "../data";
+import { Booking, TankMedia, LABOUR, RECUR, SERVICES, SUPPLY, WINDOWS, by, chemOf, cancelPatch, econ, BASE, TRAVEL_COST_PER_KM, fmtDate, grandTotal, restorePatch, metricsFor, money, money0, revenue, Tank, forTank, iso, stockOf, withStock, addToStock, stockChoices } from "../data";
 import { StatusBadge, tankLine } from "./HistoryScreen";
 import { orderWhen } from "./LivestockScreen";
 import { Icon } from "../components/Icon";
@@ -68,7 +68,7 @@ function CompleteForm({ b, onDone, onCancel, toast }: { b: Booking; onDone: (r: 
 }
 
 export default function ProScreen({ openReport, go }: { openReport: (id: string) => void; go: (t: TabId) => void }) {
-  const { bookings, patchBooking, removeBooking, loadExamples, clearExamples, toast, orders, patchOrder } = useStore();
+  const { bookings, patchBooking, removeBooking, loadExamples, clearExamples, toast, orders, patchOrder, tanks, patchTank } = useStore();
   const openOrders = orders.filter((o) => o.status === "placed").sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt - b.createdAt));
   const [filter, setFilter] = useState("all");
   const [completing, setCompleting] = useState<string | null>(null);
@@ -103,7 +103,12 @@ export default function ProScreen({ openReport, go }: { openReport: (id: string)
                 ))}
               </View>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                <Btn small label="Mark delivered" icon="check" onPress={() => { patchOrder(o.id, { status: "delivered" }); haptic.success(); toast(`${o.fishName} delivered.`); }} />
+                <Btn small label="Mark delivered" icon="check" onPress={() => {
+                  patchOrder(o.id, { status: "delivered" });
+                  // delivered fish join the customer's livestock list for that tank (and its drawing)
+                  patchTank(o.tankId, (t) => { const c = stockChoices(chemOf(t.type)).find((x) => x.art === o.fishId); return c ? withStock(t, addToStock(stockOf(t), c, o.qty)) : t; });
+                  haptic.success(); toast(`${o.fishName} delivered and added to the customer's tank.`);
+                }} />
                 <Btn small kind="danger" label="Cancel order" confirm="Tap again to cancel order" onPress={() => { patchOrder(o.id, { status: "cancelled" }); toast("Order cancelled and refunded."); }} />
               </View>
             </Animated.View>
@@ -142,6 +147,7 @@ export default function ProScreen({ openReport, go }: { openReport: (id: string)
                 </View>
                 {b.notes ? <Text style={[T.body2, { backgroundColor: C.bg, padding: 10, borderRadius: R.sm }]}>{b.notes}</Text> : null}
                 {b.wishlist?.length ? <FishChips names={b.wishlist} label="Wants to discuss" /> : null}
+                {b.status !== "cancelled" ? <TankStock tank={tanks.find((t) => forTank(b, t))} /> : null}
                 {completing === b.id ? (
                   <CompleteForm b={b} toast={toast} onCancel={() => setCompleting(null)} onDone={(results, techNotes, media) => {
                     patchBooking(b.id, { status: "done", results, techNotes, media, completedAt: Date.now() });
@@ -169,5 +175,29 @@ export default function ProScreen({ openReport, go }: { openReport: (id: string)
         </>
       )}
     </Screen>
+  );
+}
+
+/** The customer's livestock for this job's tank, with what the customer added or changed themselves. */
+function TankStock({ tank }: { tank?: Tank }) {
+  if (!tank) return null;
+  const list = stockOf(tank);
+  const changes = list.filter((c) => c.byCustomer || (c.was != null && c.was !== c.qty));
+  const when = (t?: number) => (t ? fmtDate(iso(new Date(t))) : "");
+  return (
+    <View style={{ gap: 6, backgroundColor: C.bg, padding: 10, borderRadius: R.sm }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Label>Livestock in {tank.name}</Label>
+        {changes.length ? <Badge text="Updated by customer" tone="warn" dot pulse /> : null}
+        {!tank.stock ? <Badge text="Sample" tone="slate" dashed /> : null}
+      </View>
+      <Text style={T.body2}>{list.length ? list.map((c) => `${c.name} ×${c.qty}`).join(", ") : "None listed."}</Text>
+      {changes.map((c) => (
+        <Text key={c.name} style={[T.small, { color: C.ink }]}>
+          {c.byCustomer ? `Added ${c.qty} ${c.name.toLowerCase()}` : `${c.name}: ${c.was} → ${c.qty}`}
+          <Text style={T.small}>{` · ${when(c.changedAt || c.addedAt)}`}</Text>
+        </Text>
+      ))}
+    </View>
   );
 }

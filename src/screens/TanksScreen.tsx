@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import { A, C, F, R, T } from "../theme";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated, { FadeIn, FadeOut, ZoomIn } from "react-native-reanimated";
+import { A, C, F, R, T, themed } from "../theme";
 import { Icon } from "../components/Icon";
 import { PhotoCredits, SpeciesThumb } from "../components/SpeciesThumb";
 import { Badge, Btn, Chips, Field, Label, Panel, Press, Screen, SecHeader, Segmented, enter, haptic, layout, st } from "../components/ui";
@@ -10,7 +10,7 @@ import { forgetMedia, latestTankMedia, pickTankMedia } from "../media";
 import { MetricGrid, TabId } from "../components/visuals";
 import { useFishViewer } from "../components/FishViewer";
 import { useStore } from "../store";
-import { RECUR, SAMPLE_READINGS, SERVICES, SIZES, STOCK, TYPES, WINDOWS, by, chemOf, fmtDate, iso, metricsFor, money, todayIso, forTank, fishRecord, Critter, SizeId, Tank, TankType } from "../data";
+import { RECUR, SAMPLE_READINGS, SERVICES, SIZES, TYPES, stockOf, withStock, addToStock, changeQty, stockChoices, WINDOWS, by, chemOf, fmtDate, iso, metricsFor, money, todayIso, forTank, fishRecord, Critter, SizeId, Tank, TankType } from "../data";
 
 export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void; openReport: (id: string) => void }) {
   const openFish = useFishViewer();
@@ -18,7 +18,7 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
   const openCritter = (c: Critter) => { haptic.tap(); openFish({ name: c.name, art: c.art, wiki: c.wiki, own: tank.fishPhotos?.[c.name]?.uri, extra: [{ label: `In your tank: ${c.qty}` }], mine: fishRecord(c) }); };
   const { tank, tanks, setTank, selectTank, addTank, removeTank, bookings, toast } = useStore();
   const mine = useMemo(() => bookings.filter((b) => forTank(b, tank)), [bookings, tank.id, tank.name]);
-  const switchTo = (t: Tank) => { if (t.id === tank.id) return; haptic.tap(); selectTank(t.id); setEditing(false); setVideoPanel(false); setPhotoFor(null); setFilter("all"); };
+  const switchTo = (t: Tank) => { if (t.id === tank.id) return; haptic.tap(); selectTank(t.id); setEditing(false); setVideoPanel(false); setPhotoFor(null); setQtyFor(null); setAdding(false); setFilter("all"); };
   const newTank = () => { const t = addTank(); setDraft(t); setEditing(true); setVideoPanel(false); haptic.soft(); };
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(tank);
@@ -26,6 +26,22 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
   const [videoPanel, setVideoPanel] = useState(false);
   const [busy, setBusy] = useState(false);
   const [photoFor, setPhotoFor] = useState<string | null>(null);
+  const [qtyFor, setQtyFor] = useState<string | null>(null); // row whose quantity is being changed
+  const [adding, setAdding] = useState(false);
+
+  // The customer's own livestock list. Changes save on the tank, redraw the tank and show on the technician's jobs.
+  const setQty = (c: Critter, qty: number) => {
+    const q = Math.max(0, Math.min(99, qty));
+    const next = q ? stock.map((x) => (x.name === c.name ? changeQty(x, q) : x)) : stock.filter((x) => x.name !== c.name);
+    setTank(withStock(tank, next));
+    if (!q) { setQtyFor(null); toast(`${c.name} removed from your tank.`); }
+  };
+  const addCritter = (c: Critter, qty: number) => {
+    setTank(withStock(tank, addToStock(stock, c, qty)));
+    setAdding(false); setFilter("all");
+    haptic.success();
+    toast(`Added ${qty} ${c.name.toLowerCase()}. Your technician will see it.`);
+  };
 
   // Photos of the customer's own fish replace the stock species photo in Current livestock.
   const fishPhotos = tank.fishPhotos || {};
@@ -86,7 +102,7 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
   const size = by(SIZES, tank.size)!;
   const readings = report ? report.results! : SAMPLE_READINGS[chemOf(tank.type)];
   const rType = report ? report.type : tank.type;
-  const stock = STOCK[chemOf(tank.type)];
+  const stock = stockOf(tank);
   const fishN = stock.filter((s) => s.kind === "fish").length;
   const shown = stock.filter((s) => filter === "all" || s.kind === filter);
 
@@ -214,8 +230,18 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
       </Panel>
 
       <Panel index={3}>
-        <SecHeader title="Current livestock" right={<Badge text={`${stock.reduce((s, x) => s + x.qty, 0)} total`} tone="tert" />} />
-        <Text style={[T.small, { marginTop: -6 }]}>Sample list. Your technician updates it after each visit.</Text>
+        <SecHeader title="Current livestock" right={
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Badge text={`${stock.reduce((s, x) => s + x.qty, 0)} total`} tone="tert" />
+            <Press onPress={() => { haptic.tap(); setAdding(!adding); setQtyFor(null); }} accessibilityLabel={adding ? "Close adding fish" : "Add fish you bought"}
+              style={[ls.plus, adding && { backgroundColor: C.primaryTint }]}>
+              <Icon name={adding ? "close" : "plus"} size={18} color={C.primary} width={2.2} />
+            </Press>
+          </View>
+        } />
+        <Text style={[T.small, { marginTop: -6 }]}>{tank.stock ? "Tap a quantity to change it, or + to add fish you bought. Your technician sees every change." : "Sample list. Tap a quantity to change it, or + to add fish you bought. Your technician sees every change."}</Text>
+        {adding ? <AddFish chem={chemOf(tank.type)} have={stock} onAdd={addCritter} onClose={() => setAdding(false)} /> : null}
+        {!stock.length && !adding ? <Text style={[T.body2, { paddingVertical: 8 }]}>No fish listed for this tank yet. Tap + to add the ones you have.</Text> : null}
         <Chips items={[{ id: "all", label: "All" }, { id: "fish", label: `Fish (${fishN})` }, { id: "inv", label: `Invertebrates (${stock.length - fishN})` }]} value={filter} onChange={(v) => setFilter(v as any)} />
         <View>
           {shown.map((s, i) => (
@@ -229,17 +255,32 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={T.h3}>{s.name}</Text>
                     <Text style={T.small}>{s.role}</Text>
-                    {fishPhotos[s.name] ? <Text style={[T.small, { color: C.primary, fontSize: 11 }]}>Your photo</Text> : null}
+                    {fishPhotos[s.name] || s.byCustomer ? <Text style={[T.small, { color: C.primary, fontSize: 11 }]}>{[s.byCustomer ? "Added by you" : "", fishPhotos[s.name] ? "Your photo" : ""].filter(Boolean).join(" · ")}</Text> : null}
                   </View>
-                  <Badge text={`Qty ${s.qty}`} tone="tert" />
+                </Press>
+                <Press onPress={() => { haptic.tap(); setQtyFor(qtyFor === s.name ? null : s.name); setPhotoFor(null); }} scaleTo={0.94}
+                  accessibilityLabel={`${s.qty} ${s.name}. Change how many`} style={[ls.qty, qtyFor === s.name && { borderColor: C.primary, backgroundColor: C.primaryTint }]}>
+                  <Animated.Text key={s.qty} entering={ZoomIn.springify().damping(16)} style={ls.qtyNum}>{s.qty}</Animated.Text>
+                  <Icon name="edit" size={12} color={C.primary} />
                 </Press>
                 <View style={{ alignItems: "flex-end" }}>
-                  <Press onPress={() => setPhotoFor(photoFor === s.name ? null : s.name)} accessibilityLabel={`Photograph your ${s.name}`}
+                  <Press onPress={() => { setPhotoFor(photoFor === s.name ? null : s.name); setQtyFor(null); }} accessibilityLabel={`Photograph your ${s.name}`}
                     style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: photoFor === s.name ? C.primaryTint : C.sHigh }}>
                     <Icon name={photoFor === s.name ? "close" : "camera"} size={16} color={photoFor === s.name ? C.primary : C.muted} />
                   </Press>
                 </View>
               </View>
+              {qtyFor === s.name ? (
+                <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(120)} style={{ gap: 8 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                    <Stepper value={s.qty} min={1} onChange={(q) => setQty(s, q)} label={s.name} />
+                    <View style={{ flex: 1 }} />
+                    <Btn small label="Done" onPress={() => { setQtyFor(null); toast(`${s.name}: ${s.qty} in your tank.`); }} />
+                  </View>
+                  {s.was != null && s.was !== s.qty ? <Text style={T.small}>Was {s.was} before your change. Your technician will see both.</Text> : null}
+                  <Btn small kind="plain" icon="trash" label={`None left: remove ${s.name.toLowerCase()}`} confirm="Tap again to remove from your tank" onPress={() => setQty(s, 0)} />
+                </Animated.View>
+              ) : null}
               {photoFor === s.name ? (
                 <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(120)} style={{ gap: 8 }}>
                   <Text style={T.small}>Show your own {s.name.toLowerCase()} here instead of the stock photo.</Text>
@@ -259,3 +300,85 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
     </Screen>
   );
 }
+
+/** − and + with the number between. 48pt round buttons (bigger with Larger buttons on). */
+function Stepper({ value, min = 0, max = 99, onChange, label }: { value: number; min?: number; max?: number; onChange: (n: number) => void; label: string }) {
+  const b = A.big ? 56 : 48;
+  const btn = (d: number, icon: string, off: boolean, what: string) => (
+    <Press disabled={off} onPress={() => { haptic.tap(); onChange(value + d); }} accessibilityLabel={`${what} ${label}`}
+      style={{ width: b, height: b, borderRadius: b / 2, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: off ? C.hair : C.line2, backgroundColor: off ? "transparent" : C.sHigh, opacity: off ? 0.45 : 1 }}>
+      <Icon name={icon} size={20} color={C.primary} width={2.2} />
+    </Press>
+  );
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+      {btn(-1, "minus", value <= min, "One fewer")}
+      <Animated.Text key={value} entering={ZoomIn.springify().damping(16)} style={{ fontFamily: F.head700, fontSize: 24, color: C.ink, minWidth: 34, textAlign: "center" }} accessibilityLiveRegion="polite">{value}</Animated.Text>
+      {btn(1, "plus", value >= max, "One more")}
+    </View>
+  );
+}
+
+/** Add fish the customer bought themselves: pick a species (or type one in), how many, and add. */
+function AddFish({ chem, have, onAdd, onClose }: { chem: "fresh" | "salt"; have: Critter[]; onAdd: (c: Critter, qty: number) => void; onClose: () => void }) {
+  const choices = useMemo(() => stockChoices(chem), [chem]);
+  const [pick, setPick] = useState<string | null>(null); // a species name, or "other"
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState<"fish" | "inv">("fish");
+  const [qty, setQty] = useState(1);
+  const chosen = pick && pick !== "other" ? choices.find((c) => c.name === pick) : null;
+  const owned = (n: string) => have.find((h) => h.name.toLowerCase() === n.trim().toLowerCase());
+  const ready = chosen || (pick === "other" && name.trim().length > 1);
+  const add = () => {
+    if (chosen) return onAdd(chosen, qty);
+    const n = name.trim().replace(/^./, (x) => x.toUpperCase());
+    const known = choices.find((c) => c.name.toLowerCase() === n.toLowerCase());
+    onAdd(known || { name: n, kind, qty, role: kind === "fish" ? "Fish" : "Invertebrate", color: "#94A3B8", art: kind === "fish" ? "fish" : "inv", wiki: [n], ageAtAdd: 3, addedMonthsAgo: 0, health: "good", healthNote: "" }, qty);
+  };
+  return (
+    <Animated.View entering={FadeIn.duration(220)} exiting={FadeOut.duration(150)} layout={layout} style={ls.add}>
+      <Text style={T.h3}>Add fish you bought</Text>
+      <Text style={T.small}>Pick what you added. If you already have some, they're added to your count.</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {choices.map((c) => {
+          const on = pick === c.name, mine = owned(c.name);
+          return (
+            <Press key={c.name} onPress={() => { haptic.tap(); setPick(c.name); }} scaleTo={0.95} accessibilityLabel={`${c.name}${mine ? `, you have ${mine.qty}` : ""}`}
+              accessibilityState={{ selected: on }} style={[ls.chip, on && { borderColor: C.primary, backgroundColor: C.primaryTint }]}>
+              <SpeciesThumb species={c} size={A.big ? 34 : 28} round />
+              <Text style={[T.small, { color: on ? C.primary : C.ink }]}>{c.name}{mine ? ` (${mine.qty})` : ""}</Text>
+              {on ? <Animated.View entering={ZoomIn.springify().damping(14)}><Icon name="check" size={14} color={C.primary} width={2.4} /></Animated.View> : null}
+            </Press>
+          );
+        })}
+        <Press onPress={() => { haptic.tap(); setPick("other"); }} scaleTo={0.95} accessibilityState={{ selected: pick === "other" }}
+          style={[ls.chip, { paddingLeft: 12 }, pick === "other" && { borderColor: C.primary, backgroundColor: C.primaryTint }]}>
+          <Icon name="edit" size={14} color={C.primary} />
+          <Text style={[T.small, { color: pick === "other" ? C.primary : C.ink }]}>Something else</Text>
+        </Press>
+      </View>
+      {pick === "other" ? (
+        <Animated.View entering={FadeIn.duration(200)} style={{ gap: 8 }}>
+          <Field label="What is it called?" value={name} onChangeText={setName} placeholder="e.g. Cherry barb" />
+          <Segmented items={[{ id: "fish", label: "Fish" }, { id: "inv", label: "Shrimp, snail or other" }]} value={kind} onChange={(v: "fish" | "inv") => setKind(v)} />
+        </Animated.View>
+      ) : null}
+      {ready ? (
+        <Animated.View entering={FadeIn.duration(200)} style={{ gap: 10 }}>
+          <Label>How many did you add?</Label>
+          <Stepper value={qty} min={1} onChange={setQty} label={chosen?.name || name || "fish"} />
+          <Btn label={`Add ${qty} to my tank`} icon="plus" onPress={add} />
+        </Animated.View>
+      ) : null}
+      <Btn small kind="plain" label="Cancel" onPress={onClose} />
+    </Animated.View>
+  );
+}
+
+const ls = themed(() => StyleSheet.create({
+  plus: { width: A.big ? 44 : 36, height: A.big ? 44 : 36, borderRadius: 999, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: C.line2, backgroundColor: C.sHigh },
+  qty: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: A.big ? 44 : 36, minWidth: A.big ? 64 : 54, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: C.line, backgroundColor: C.tertTint, justifyContent: "center" },
+  qtyNum: { fontFamily: F.head700, fontSize: 16, color: C.ink },
+  add: { gap: 10, padding: 12, borderRadius: R.lg, borderWidth: 1, borderColor: C.line, backgroundColor: C.bg },
+  chip: { flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 3, paddingRight: 10, paddingVertical: 3, minHeight: A.big ? 44 : 36, borderRadius: 999, borderWidth: 1, borderColor: C.line, backgroundColor: C.sHigh },
+}));

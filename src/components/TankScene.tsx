@@ -46,7 +46,29 @@ const PLACES: Record<string, Place[]> = {
   amano: [{ mode: "rest", x: 306, y: 197, size: 30 }],
   nerite: [{ mode: "rest", x: 360, y: 199, size: 24 }],
 };
-const MAX_SWIMMERS = 4;
+// One drawn animal per animal the customer has, up to these limits (each swimmer is one cheap looping value).
+const MAX_PER_SPECIES = 12;
+const MAX_SWIMMERS = 24;
+
+/** Where the i-th animal of a species goes. The species' own places come first; extra animals copy them with
+ *  a shifted depth, start time and range (swimmers) or sit a little to the side (resting animals), so a
+ *  school of 6 reads as six fish rather than one. Species without places swim mid-water, or rest on the bottom. */
+function placeFor(art: string, kind: "fish" | "inv", i: number, lane: number): Place {
+  const base = PLACES[art] || [kind === "inv"
+    ? { mode: "rest", x: 60 + ((lane * 83) % 280), y: 197, size: 26 } as Rest
+    : { mode: "swim", x0: 30, x1: 370, y: 64 + ((lane * 37) % 100), size: 30, dur: 7600 + (lane % 3) * 900, meander: 10 } as Swim];
+  const t = base[i % base.length];
+  const g = Math.floor(i / base.length); // 0 for the species' own places, then 1, 2, ...
+  if (!g) return t;
+  const side = g % 2 ? 1 : -1, step = Math.ceil(g / 2);
+  if (t.mode === "swim") {
+    const y = Math.min(188, Math.max(40, t.y + side * step * 9));
+    const dx = side * step * 7;
+    return { ...t, y, x0: Math.max(4, t.x0 + dx), x1: Math.min(396, t.x1 + dx), delay: (t.delay || 0) + g * 210, size: t.size * (1 - 0.05 * (g % 3)) };
+  }
+  const x = t.x + side * step * t.size * 0.62;
+  return { ...t, x: x < 14 ? 14 + (14 - x) : x > 386 ? 386 - (x - 386) : x, flip: g % 2 ? !t.flip : t.flip, size: t.size * (1 - 0.06 * (g % 2)) };
+}
 
 /**
  * A swimming fish. One looping value drives everything, so there is no extra animation loop:
@@ -433,17 +455,17 @@ export function TankScene({ type, size = "m", stock, height = 210, onFish }: { t
   const clock = useSharedValue(0);
   useEffect(() => { clock.value = withRepeat(withTiming(Math.PI * 2 * 10, { duration: 34000, easing: Easing.linear }), -1, false); }, []);
 
-  // Lay out each animal from its species' places, keeping the swimming count inside the budget.
+  // One drawing per animal, from its species' places, keeping the swimming count inside the budget.
   let swimmers = 0;
   const placed: { art: string; p: Place; key: string; c: Critter }[] = [];
-  animals.forEach((c) => {
-    const spots = PLACES[c.art] || [{ mode: "swim", x0: 40, x1: 360, y: 110, size: 26, dur: 7000 } as Swim];
-    spots.slice(0, Math.max(1, Math.min(c.qty, spots.length))).forEach((p, i) => {
-      if (p.mode === "swim") { if (swimmers >= MAX_SWIMMERS) return; swimmers++; }
-      placed.push({ art: c.art, p, key: c.art + i, c });
-    });
+  animals.forEach((c, lane) => {
+    for (let i = 0; i < Math.min(c.qty, MAX_PER_SPECIES); i++) {
+      const p = placeFor(c.art, c.kind, i, lane);
+      if (p.mode === "swim") { if (swimmers >= MAX_SWIMMERS) continue; swimmers++; }
+      placed.push({ art: c.art, p, key: c.name + i, c });
+    }
   });
-  const names = animals.map((c) => c.name.toLowerCase()).join(", ");
+  const names = animals.map((c) => `${c.qty} ${c.name.toLowerCase()}`).join(", ") || "no animals listed yet";
 
   return (
     <View style={{ height, overflow: "hidden" }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>

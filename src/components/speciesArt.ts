@@ -285,7 +285,20 @@ export const SPECIES: Record<string, SpeciesSpec> = {
     front: [{ d: "M3.5 17l-2 1.5M4 18l-1 2", stroke: "#FDE68A", w: 0.6 }],
     eye: [6, 14.6, 1.3],
   },
+  // A plain silver fish for species the customer typed in themselves (no drawing of its own).
+  fish: {
+    body: BODY_OVAL, base: "#B8C4D0", line: "#475569",
+    behind: [
+      { d: "M36 14L45 8c-1 3-1 6 0 8.5-1 2.5-1 5.5 0 8.5L36 19z", fill: "#94A3B8", o: 0.9 },
+      { d: "M17 8c2-3 6-4 9-3-1 1-2 2-2 3z", fill: "#94A3B8" },
+      { d: "M19 25c2 2 5 2 7 1l-2-2z", fill: "#94A3B8" },
+    ],
+    marks: [{ d: "M4 4h40v12H4z", fill: "#E2E8F0", o: 0.35 }, { d: "M8 17.5c9 1 19 .5 28-1", stroke: "#64748B", w: 0.6, o: 0.6 }],
+    eye: [9, 14.5],
+  },
 };
+// A plain grey snail for invertebrates the customer typed in themselves.
+SPECIES.inv = { ...SPECIES.nerite, base: "#A8A29E", line: "#57534E", marks: [], dots: [] };
 
 /** Fallback when an animal has no drawing yet. */
 export const FALLBACK = "clown";

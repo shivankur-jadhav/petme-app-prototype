@@ -24,6 +24,7 @@ type Store = {
   access: Access;
   toastMsg: { id: number; text: string } | null;
   setTank: (t: Tank) => void; // updates the active tank
+  patchTank: (id: string, f: (t: Tank) => Tank) => void; // updates any tank
   selectTank: (id: string) => void;
   addTank: () => Tank;
   removeTank: (id: string) => void;
@@ -101,10 +102,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     addOrder: (o) => setOrders((prev) => [o, ...prev]),
     patchOrder: (id, p) => setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, ...p } : o))), wish, profile, profileOpen, themePref, setThemePref, access, toastMsg, toast,
     setAccess: (a) => setAccessState((prev) => ({ ...prev, ...a })),
+    patchTank: (id, f) => setTanks((prev) => prev.map((x) => (x.id === id ? { ...f(x), id } : x))),
     setTank: (t) => setTanks((prev) => prev.map((x) => (x.id === tank.id ? { ...t, id: tank.id } : x))),
     selectTank: (id) => setActiveId(id),
     addTank: () => {
-      const t: Tank = { id: newTankId(), name: `Tank ${tanks.length + 1}`, type: "fresh", size: "m", sample: false };
+      const t: Tank = { id: newTankId(), name: `Tank ${tanks.length + 1}`, type: "fresh", size: "m", sample: false, stock: [], stockChem: "fresh" };
       setTanks((prev) => [...prev, t]);
       setActiveId(t.id);
       return t;
