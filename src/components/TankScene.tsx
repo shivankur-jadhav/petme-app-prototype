@@ -32,9 +32,10 @@ const PLACES: Record<string, Place[]> = {
     { mode: "swim", x0: 256, x1: 346, y: 134, size: 38, dur: 4300, delay: 700, bob: 3 },
   ],
   cardinal: [{ mode: "swim", x0: 96, x1: 240, y: 82, size: 40, dur: 6600, delay: 400, bob: 2, meander: -12 }],
-  goby: [{ mode: "rest", x: 238, y: 196, size: 42 }],
-  cleaner: [{ mode: "rest", x: 70, y: 170, size: 40, flip: true }],
-  turbo: [{ mode: "rest", x: 196, y: 199, size: 26 }],
+  // left side: the shrimp on the rock and the goby on the sand in front of it; the snails spread over the sand to the right
+  goby: [{ mode: "rest", x: 100, y: 197, size: 42 }],
+  cleaner: [{ mode: "rest", x: 66, y: 170, size: 40, flip: true }, { mode: "rest", x: 126, y: 168, size: 38 }],
+  turbo: [196, 236, 276, 316, 216, 256, 296, 336].map((x, i) => ({ mode: "rest", x, y: i < 4 ? 199 : 202, size: i < 4 ? 26 : 24, flip: i % 2 === 1 } as Rest)),
   // Freshwater and planted
   neon: [
     { mode: "swim", x0: 14, x1: 386, y: 72, size: 28, dur: 8200, meander: 26 },
@@ -42,9 +43,10 @@ const PLACES: Record<string, Place[]> = {
     { mode: "swim", x0: 6, x1: 378, y: 92, size: 26, dur: 8200, delay: 320, meander: 26 },
   ],
   panda: [{ mode: "swim", x0: 110, x1: 356, y: 180, size: 34, dur: 10400, delay: 900, bob: 1.5 }],
-  pleco: [{ mode: "rest", x: 256, y: 200, size: 52, flip: true }],
-  amano: [{ mode: "rest", x: 306, y: 197, size: 30 }],
-  nerite: [{ mode: "rest", x: 360, y: 199, size: 24 }],
+  // snails along the left of the gravel, shrimp along the right, the pleco patrolling the middle
+  pleco: [{ mode: "rest", x: 200, y: 200, size: 52, flip: true }],
+  amano: [244, 290, 336, 376, 266, 312, 356].map((x, i) => ({ mode: "rest", x, y: i < 4 ? 197 : 200, size: i < 4 ? 30 : 28, flip: i % 2 === 0 } as Rest)),
+  nerite: [30, 76, 122, 168, 52, 98, 144].map((x, i) => ({ mode: "rest", x, y: i < 4 ? 199 : 202, size: i < 4 ? 24 : 22, flip: i % 2 === 1 } as Rest)),
 };
 // One drawn animal per animal the customer has, up to these limits (each swimmer is one cheap looping value).
 const MAX_PER_SPECIES = 12;
@@ -125,12 +127,12 @@ const IDLE: Record<string, { bob: number; breathe: number; rock: number }> = {
 /** How far (canvas units, each way) and how fast each bottom dweller wanders. Speeds are multiples of 0.1 so the
  *  movement loops seamlessly on the shared clock: 0.1 is one slow there-and-back every 34 seconds. */
 const ROAM: Record<string, { range: number; sp: number }> = {
-  goby: { range: 34, sp: 0.3 },
-  pleco: { range: 40, sp: 0.1 },
-  cleaner: { range: 30, sp: 0.2 },
-  amano: { range: 34, sp: 0.2 },
-  turbo: { range: 22, sp: 0.1 },
-  nerite: { range: 26, sp: 0.1 },
+  goby: { range: 40, sp: 0.3 },
+  pleco: { range: 70, sp: 0.1 },
+  cleaner: { range: 22, sp: 0.2 },
+  amano: { range: 18, sp: 0.2 },
+  turbo: { range: 16, sp: 0.1 },
+  nerite: { range: 18, sp: 0.1 },
   inv: { range: 22, sp: 0.1 },
 };
 export const roamOf = (art: string, kind: "fish" | "inv") => ROAM[art] || (kind === "inv" ? ROAM.inv : { range: 30, sp: 0.2 });
