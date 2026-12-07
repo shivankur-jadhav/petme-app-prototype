@@ -77,6 +77,22 @@ The help button in the header (next to the avatar) and Profile → "Help & suppo
 - Before launch, replace the placeholders in `CONTACT` (555 number, `.example` emails) and the `TESTIMONIALS`. Testimonials are samples and show a "Sample review" badge; never present them as real reviews. Real ones need the customer's permission, then set `sample: false`.
 - The support chat gives instant automatic answers (`chatReply`): emergency words first (reply with "Call now" and "Book an emergency visit"), then the best FAQ match, then a fallback pointing to phone and email. It says it is automatic. A live agent needs the backend (roadmap 1).
 
+## Tank play
+On the drawn tank (no video or photo yet), small pills bottom-left: "Feed" and a light switch, plus "Fed 2 h ago" (or "Shake to feed"). Feeding drops 12 flakes that sink from the surface; swimmers turn and swim up to them (tail beats faster), bottom dwellers walk over once the food reaches the gravel, and the flakes fade as they are eaten (`feedAt` on `TankScene`). Shaking the phone feeds too (`useShake` in `src/shake.ts`, expo-sensors accelerometer, at most once every 3 s; on the web iPhone Safari asks permission from the Feed tap via `askMotion`). Each feed is saved in `Tank.fedAt` (last 40): a streak toast ("3 days in a row") and a gentle note when they were fed in the last 3 hours. Tapping the glass makes nearby fish dart away. The light switch dims the tank to moonlight (`night`), and it starts in moonlight between 9 PM and 6 AM.
+
+## Vacation care
+Service `away` ("Vacation care") on Book: choose a level (`AWAY_LEVELS`: Feeding visit, Feed and check, Full holiday care, priced per visit by tank size), nights away (`Stepper`, 2 to 30), how often (`AWAY_EVERY`: every 1, 2 or 3 days), add-ons (`AWAY_ADDONS`: meet before you leave with key pickup and return, automatic feeder setup, houseplants), then the day you leave. "Your visit plan" lists each date (`awayDays`). Pricing in `quote()`: visits × per-visit price + add-ons, travel at `AWAY_TRAVEL_SHARE` of the usual charge per visit (visits are routed together), 10% off with 7+ visits. The booking keeps `away` (plan + `leave`, `back`, `days`); the booking date is the key pickup day or the first visit. Shown in History (report: "While you're away", visit chips), Pro jobs (visit chips, add-ons) and Tanks → Next visit. Tanks has a "Going away?" card that opens Book with the service chosen (`preset` / `setPreset` in the store, not saved).
+
+## Winter, trust and extras
+- Tanks → "Winter care" (December to March): the power outage plan (`OUTAGE_STEPS` in `data.ts`, also in Help's FAQ), "Book an emergency visit" and "Book a heater check" (Book opens with the service and a note).
+- Book → "How you'll pay" (`PAY_METHODS`: Interac e-Transfer, Apple Pay / Google Pay, card); saved on the booking (`pay`) and as the profile's preference; recorded, not charged. A trust row under the confirm button: insured visits, background-checked technicians, support 24/7 (owner to confirm these are true before launch).
+- Profile → "Building": house, condo or townhouse; for condos, service elevator booking, parking or loading, concierge and the building manager's email. Bookings copy it (`building`, `buildingLine`) and Book offers "Send PetMe's certificate of insurance to my building" (`coi`). Pro jobs show both.
+- Pro → "On my way" on confirmed jobs sets `enRouteAt`; the customer sees "Your technician is on the way, about N minutes" (`etaMinutes`) on Tanks → Next visit and in the visit report.
+- Pro → Complete with report has before and after photos (`before` / `after`), shown in the report (`Snap` in `HistoryScreen.tsx`).
+- Profile → "Care plan" (`PLANS`: Basic care, Reef care, Everything included; monthly from `planMonthly`), with pause, skip next visit and end; saved in `profile.plan`. Nothing is billed.
+- Profile → "Give $20, get $20" referral code (`referralCode`), shared with the phone's share sheet (web: copied). Terms are placeholders for the owner to confirm.
+- Profile ends with "Your details stay on this phone" (true until the backend exists; update it then).
+
 ## Data model
 Customers can have several tanks: `tanks` + the active `tank` in the store (`selectTank`, `addTank`, `removeTank`; `setTank` updates the active one). The Tanks screen opens with a "Your tanks" row (tap to switch, "Add tank"); everything on Tanks, Livestock and Book follows the active tank. Bookings carry `tankId` (older ones match by `tankName`, see `forTank`). Water type and size are changed only in Tanks → Edit tank, never from Book.
 `Booking` in `src/data.ts` is the core record: service, tank type/size, city + estimated km from the base, date + window, contact, price breakdown, status (`new → confirmed → done`, or `cancelled`), and on completion `results` (water readings) + `techNotes`. Pricing is `quote()`; margins are `econ()`. The $25 booking charge (`BOOKING_FEE`, no HST) is paid when booking and counts toward the service charge: after the visit the customer pays `dueAfter(b)` (service total less the booking charge), and the visit costs `grandTotal(b)` = the service total. Cancelling more than 24 hours ahead refunds it (`cancelPatch`, `REFUND_HOURS`); within 24 hours it is kept. Travel is charged by distance from the base at Bramalea City Centre (`BASE`, `roadKm()`, `travelFee()` in `data.ts`) and is folded into the service price, never shown as its own line. All numbers are starter assumptions.
@@ -85,7 +101,8 @@ Customers can have several tanks: `tanks` + the active `tank` in the store (`sel
 1. Shared backend (Supabase suggested: Postgres + auth + realtime) so customers and technicians see the same bookings; split technician screens behind a role.
 2. Phone-number sign-in (OTP), multiple saved addresses. (One profile with one address is saved on the phone today: `Profile` in `src/data.ts`, opened from the header avatar.)
 3. Payments after the visit (Stripe), plan billing.
-4. Push notifications: booking confirmed, tech 15 minutes away, report ready.
+4. Push notifications: booking confirmed, tech 15 minutes away, report ready, a photo after each vacation-care visit, cold-weather alerts.
+7. French (Quebec and bilingual customers), Canadian data residency for the backend, real referral credits and care-plan billing.
 5. Real livestock records per tank, editable by the technician.
 6. Splash screen in light mode (the splash is always abyss blue; it shows before the theme is known).
 

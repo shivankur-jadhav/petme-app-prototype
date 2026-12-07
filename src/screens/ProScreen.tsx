@@ -6,18 +6,31 @@ import { Badge, Btn, Chips, Empty, Field, Label, Panel, Screen, Title, enter, ha
 import { TabId } from "../components/visuals";
 import { byNewest, useStore } from "../store";
 import { FishChips } from "../components/SpeciesThumb";
-import { Booking, TankMedia, LABOUR, RECUR, SERVICES, SUPPLY, WINDOWS, by, chemOf, cancelPatch, econ, BASE, TRAVEL_COST_PER_KM, fmtDate, grandTotal, dueAfter, restorePatch, metricsFor, money, money0, revenue, Tank, forTank, iso, stockOf, withStock, addToStock, stockChoices } from "../data";
-import { StatusBadge, tankLine } from "./HistoryScreen";
+import { AWAY_LEVELS, AWAY_ADDONS, PAY_METHODS, etaMinutes, Booking, TankMedia, LABOUR, RECUR, SERVICES, SUPPLY, WINDOWS, by, chemOf, cancelPatch, econ, BASE, TRAVEL_COST_PER_KM, fmtDate, grandTotal, dueAfter, restorePatch, metricsFor, money, money0, revenue, Tank, forTank, iso, stockOf, withStock, addToStock, stockChoices } from "../data";
+import { Snap, StatusBadge, tankLine } from "./HistoryScreen";
 import { orderWhen } from "./LivestockScreen";
 import { Icon } from "../components/Icon";
 import { forgetMedia, pickTankMedia } from "../media";
 
-function CompleteForm({ b, onDone, onCancel, toast }: { b: Booking; onDone: (r: Record<string, number>, notes: string, media?: TankMedia) => void; onCancel: () => void; toast: (t: string) => void }) {
+function CompleteForm({ b, onDone, onCancel, toast }: { b: Booking; onDone: (r: Record<string, number>, notes: string, media?: TankMedia, shots?: { before?: TankMedia; after?: TankMedia }) => void; onCancel: () => void; toast: (t: string) => void }) {
   const ms = metricsFor(b.type);
   const [vals, setVals] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState("");
   const [media, setMedia] = useState<TankMedia | undefined>();
   const [busy, setBusy] = useState(false);
+  const [shots, setShots] = useState<{ before?: TankMedia; after?: TankMedia }>({});
+  const snap = async (which: "before" | "after", source: "camera" | "library") => {
+    setBusy(true);
+    try {
+      const r = await pickTankMedia(source, "technician", `${b.ref}-${which}`, true);
+      if ("denied" in r) toast("Allow camera access in Settings to take the photo.");
+      else if ("media" in r) { forgetMedia(shots[which]); setShots((x) => ({ ...x, [which]: r.media })); haptic.success(); }
+    } catch {
+      toast("Couldn't open that. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
   const attach = async (source: "camera" | "library") => {
     setBusy(true);
     try {
@@ -55,13 +68,34 @@ function CompleteForm({ b, onDone, onCancel, toast }: { b: Booking; onDone: (r: 
           </View>
         )}
       </View>
+      <View style={{ gap: 8 }}>
+        <Label>Before and after photos</Label>
+        <View style={{ flexDirection: "row", gap: 12 }}>
+          {(["before", "after"] as const).map((w) => (
+            <View key={w} style={{ flex: 1, gap: 6 }}>
+              <Text style={T.small}>{w === "before" ? "Before" : "After"}</Text>
+              {shots[w] ? (
+                <Animated.View entering={FadeIn} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <Snap media={shots[w]!} />
+                  <Btn small kind="plain" label="Remove" confirm="Tap again to remove photo" onPress={() => { forgetMedia(shots[w]); setShots((x) => ({ ...x, [w]: undefined })); }} />
+                </Animated.View>
+              ) : (
+                <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+                  <Btn small kind="sec" icon="camera" label="Photo" disabled={busy} onPress={() => snap(w, "camera")} />
+                  <Btn small kind="plain" icon="gallery" label="Choose" disabled={busy} onPress={() => snap(w, "library")} />
+                </View>
+              )}
+            </View>
+          ))}
+        </View>
+      </View>
       <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
         <Btn small label="Save report and complete" icon="check" onPress={() => {
           const r: Record<string, number> = {};
           Object.keys(vals).forEach((k) => { const n = Number(vals[k]); if (vals[k] !== "" && !isNaN(n)) r[k] = n; });
-          onDone(r, notes.trim(), media);
+          onDone(r, notes.trim(), media, shots);
         }} />
-        <Btn small kind="plain" label="Cancel" onPress={() => { forgetMedia(media); onCancel(); }} />
+        <Btn small kind="plain" label="Cancel" onPress={() => { forgetMedia(media); forgetMedia(shots.before); forgetMedia(shots.after); onCancel(); }} />
       </View>
     </Animated.View>
   );
@@ -141,16 +175,33 @@ export default function ProScreen({ openReport, go }: { openReport: (id: string)
                   <StatusBadge s={b.status} />
                 </View>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 8 }}>
-                  {[["When", `${fmtDate(b.date)}, ${by(WINDOWS, b.win)?.start}`], ["Customer", b.name], ["Phone", b.phone], ["Location", `${b.address ? b.address + ", " : ""}${b.city}${b.km != null ? ` (${b.km} km from base)` : ""}`], ["Tank", tankLine(b)], ["Plan", b.recur !== "once" ? by(RECUR, b.recur)!.name : "One visit"]].map(([k, v]) => (
+                  {[["When", b.away ? `${fmtDate(b.away.leave, false)} to ${fmtDate(b.away.back, false)}, ${by(WINDOWS, b.win)?.start}` : `${fmtDate(b.date)}, ${by(WINDOWS, b.win)?.start}`], ["Customer", b.name], ["Phone", b.phone], ["Location", `${b.address ? b.address + ", " : ""}${b.city}${b.km != null ? ` (${b.km} km from base)` : ""}`], ["Tank", tankLine(b)], b.away ? ["Care", `${by(AWAY_LEVELS, b.away.level)?.name}, every ${b.away.every > 1 ? b.away.every + " days" : "day"}`] : ["Plan", b.recur !== "once" ? by(RECUR, b.recur)!.name : "One visit"], ...(b.pay ? [["Pays by", by(PAY_METHODS, b.pay)!.name]] : [])].map(([k, v]) => (
                     <View key={k} style={{ width: "50%", paddingRight: 8 }}><Label>{k}</Label><Text style={T.body}>{v}</Text></View>
                   ))}
                 </View>
+                {b.away ? (
+                  <View style={{ gap: 6 }}>
+                    <Label>{`Visits · ${b.away.days.length}`}</Label>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                      {b.away.addons.includes("meet") ? <Badge text={`${fmtDate(b.away.leave, false)}: key pickup`} tone="slate" /> : null}
+                      {b.away.days.map((d) => <Badge key={d} text={fmtDate(d)} tone="tert" />)}
+                    </View>
+                    {b.away.addons.length ? <Text style={T.small}>Add-ons: {b.away.addons.map((a) => by(AWAY_ADDONS, a)?.name).join(", ")}</Text> : null}
+                  </View>
+                ) : null}
+                {b.building ? (
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <Icon name="building" size={16} color={C.tertiary} />
+                    <Text style={[T.body2, { flex: 1 }]}>{b.building}</Text>
+                    {b.coi ? <Badge text="Send insurance certificate" tone="warn" dot /> : null}
+                  </View>
+                ) : null}
                 {b.notes ? <Text style={[T.body2, { backgroundColor: C.bg, padding: 10, borderRadius: R.sm }]}>{b.notes}</Text> : null}
                 {b.wishlist?.length ? <FishChips names={b.wishlist} label="Wants to discuss" /> : null}
                 {b.status !== "cancelled" ? <TankStock tank={tanks.find((t) => forTank(b, t))} /> : null}
                 {completing === b.id ? (
-                  <CompleteForm b={b} toast={toast} onCancel={() => setCompleting(null)} onDone={(results, techNotes, media) => {
-                    patchBooking(b.id, { status: "done", results, techNotes, media, completedAt: Date.now() });
+                  <CompleteForm b={b} toast={toast} onCancel={() => setCompleting(null)} onDone={(results, techNotes, media, shots) => {
+                    patchBooking(b.id, { status: "done", results, techNotes, media, before: shots?.before, after: shots?.after, completedAt: Date.now() });
                     setCompleting(null); haptic.success(); toast("Report sent to the customer.");
                   }} />
                 ) : (
@@ -160,6 +211,9 @@ export default function ProScreen({ openReport, go }: { openReport: (id: string)
                     </Text>
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                       {b.status === "new" ? <><Btn small label="Confirm" onPress={() => { patchBooking(b.id, { status: "confirmed" }); haptic.success(); }} /><Btn small kind="danger" label="Decline" confirm="Tap again to decline" onPress={() => patchBooking(b.id, cancelPatch(b, "petme"))} /></> : null}
+                      {b.status === "confirmed" && !b.away ? (b.enRouteAt
+                        ? <Badge text={`On the way · about ${etaMinutes(b)} min`} dot pulse />
+                        : <Btn small kind="sec" icon="truck" label="On my way" onPress={() => { patchBooking(b.id, { enRouteAt: Date.now() }); haptic.success(); toast("Customer told you're on the way."); }} />) : null}
                       {b.status === "confirmed" ? <><Btn small label="Complete with report" onPress={() => setCompleting(b.id)} /><Btn small kind="danger" label="Cancel" confirm="Tap again to cancel job" onPress={() => patchBooking(b.id, cancelPatch(b, "petme"))} /></> : null}
                       {b.status === "cancelled" ? <Btn small kind="sec" label="Restore" onPress={() => patchBooking(b.id, restorePatch)} /> : null}
                       {b.status === "done" ? <Btn small kind="sec" label="View report" onPress={() => openReport(b.id)} /> : null}

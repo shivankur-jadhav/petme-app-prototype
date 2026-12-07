@@ -2,7 +2,7 @@
 
 export type TankType = "fresh" | "planted" | "salt";
 export type SizeId = "s" | "m" | "l" | "xl";
-export type ServiceId = "clean" | "consult" | "setup" | "move" | "emergency";
+export type ServiceId = "clean" | "consult" | "setup" | "move" | "emergency" | "away";
 export type RecurId = "once" | "w4" | "w2";
 export type Status = "new" | "confirmed" | "done" | "cancelled";
 
@@ -12,7 +12,11 @@ export type TankMedia = { uri: string; kind: "video" | "image"; addedAt: number;
 /** `fishPhotos`: photos of the customer's own fish, keyed by species name; they replace the stock photo. */
 /** `stock`: the customer's own livestock list for this tank, once they (or a technician) have edited it; `stockChem` is the
  *  water it was kept for. Until then the tank shows the sample list (see `stockOf`). */
-export type Tank = { id: string; name: string; type: TankType; size: SizeId; sample: boolean; media?: TankMedia; fishPhotos?: Record<string, TankMedia>; stock?: Critter[]; stockChem?: "fresh" | "salt" };
+export type Tank = { id: string; name: string; type: TankType; size: SizeId; sample: boolean; media?: TankMedia; fishPhotos?: Record<string, TankMedia>; stock?: Critter[]; stockChem?: "fresh" | "salt"; fedAt?: number[] };
+/** "just now", "25 min ago", "3 h ago", "2 days ago". */
+export const agoText = (t: number, now = Date.now()) => { const m = Math.round((now - t) / 60000); if (m < 2) return "just now"; if (m < 60) return `${m} min ago`; const h = Math.round(m / 60); if (h < 24) return `${h} h ago`; const d = Math.round(h / 24); return d === 1 ? "yesterday" : `${d} days ago`; };
+/** Days in a row (ending today or yesterday) with at least one feed. */
+export const feedStreak = (fed: number[], now = Date.now()) => { const days = new Set(fed.map((t) => new Date(t).toDateString())); let n = 0; const d = new Date(now); if (!days.has(d.toDateString())) d.setDate(d.getDate() - 1); while (days.has(d.toDateString())) { n++; d.setDate(d.getDate() - 1); } return n; };
 /** Does this booking belong to this tank? Older bookings have no tankId, so they match by name. */
 export const forTank = (b: { tankId?: string; tankName?: string }, t: Tank) => (b.tankId ? b.tankId === t.id : (b.tankName || "") === t.name);
 
@@ -22,13 +26,57 @@ export type Profile = {
   street: string; unit: string; postal: string; city: string; access: string;
   smsEta: boolean; reminders: boolean;
   since: number; // first time the profile was saved, 0 if never
+  // Condo and building details, shown to the technician on every job
+  home: HomeType; elevator: boolean; parking: string; concierge: string; manager: string;
+  pay: PayId; // preferred way to pay
+  plan?: CarePlan; // care plan, if chosen
+  referral?: string; // this customer's referral code
 };
-export const EMPTY_PROFILE: Profile = { name: "", phone: "", email: "", street: "", unit: "", postal: "", city: "Toronto", access: "", smsEta: true, reminders: true, since: 0 };
+export type HomeType = "house" | "condo" | "town";
+export const HOME_TYPES: { id: HomeType; name: string }[] = [{ id: "house", name: "House" }, { id: "condo", name: "Condo or apartment" }, { id: "town", name: "Townhouse" }];
+export const EMPTY_PROFILE: Profile = { name: "", phone: "", email: "", street: "", unit: "", postal: "", city: "Toronto", access: "", smsEta: true, reminders: true, since: 0, home: "house", elevator: false, parking: "", concierge: "", manager: "", pay: "interac" };
+/** Building notes for the technician, from the profile (empty for a house with no notes). */
+export const buildingLine = (p: Profile) => p.home === "house" ? "" : [by(HOME_TYPES, p.home)!.name, p.elevator ? "service elevator must be booked" : "", p.parking ? `parking: ${p.parking}` : "", p.concierge ? `concierge: ${p.concierge}` : ""].filter(Boolean).join(" · ");
+
+/* ---------- care plans: regular visits on a subscription ---------- */
+export type PlanId = "basic" | "reef" | "all";
+export type CarePlan = { id: PlanId; since: number; paused: boolean; skipNext: boolean };
+export const PLANS: { id: PlanId; name: string; sub: string; every: RecurId; perks: string[]; extra: number }[] = [
+  { id: "basic", name: "Basic care", sub: "Every 4 weeks", every: "w4", perks: ["Routine maintenance every 4 weeks", "Water test with every visit", "8% off every visit"], extra: 0 },
+  { id: "reef", name: "Reef care", sub: "Every 2 weeks", every: "w2", perks: ["Maintenance every 2 weeks", "Full reef test: alkalinity, calcium, salinity", "12% off every visit", "Priority emergency visits"], extra: 0 },
+  { id: "all", name: "Everything included", sub: "Every 2 weeks, nothing extra to pay", every: "w2", perks: ["Maintenance every 2 weeks", "Emergency visits included, no visit charge", "Two nights of vacation care a year", "Replacement filter media included"], extra: 25 },
+];
+/** Monthly price of a plan for a tank: the visit price with the plan's discount, times visits per month, plus extras. */
+export function planMonthly(id: PlanId, t: { type: TankType; size: SizeId }, city: string) {
+  const pl = by(PLANS, id)!;
+  const q = quote({ service: "clean", type: t.type, size: t.size, recur: pl.every, city });
+  return Math.round((q.monthly + pl.extra * 1.13) );
+}
+export const referralCode = (name: string) => ((name.trim().split(/\s+/)[0] || "PETME").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 6) || "PETME") + "20";
 export const initials = (name: string) => name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 export const addressLine = (p: Pick<Profile, "street" | "unit" | "postal">) => [p.unit ? `${p.unit}-${p.street}` : p.street, p.postal.toUpperCase()].filter((x) => x.trim()).join(", ");
 export const validEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
 export const validPostal = (s: string) => /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/.test(s.trim());
 export const phoneOk = (s: string) => s.replace(/\D/g, "").length >= 7;
+
+/** What to do when the power goes out (winter card on Tanks, and Help). */
+export const OUTAGE_STEPS: [string, string][] = [
+  ["Keep the heat in", "Wrap the tank in blankets or towels and cover the top, leaving a small gap for air. Close nearby doors and windows."],
+  ["Don't feed", "With the filter off, food and waste foul the water fast. Fish are fine without food for a few days."],
+  ["Get air into the water", "Run a battery air pump if you have one. If not, gently stir or pour some tank water back in every 30 minutes."],
+  ["Warm it slowly if it gets cold", "Below 22 °C (72 °F), float sealed bottles of warm tap water and swap them as they cool. Never add hot water to the tank."],
+  ["When the power is back", "Check the heater, filter and pumps restart. If the filter was off for more than 4 hours, rinse its media in tank water before you restart it."],
+  ["Call us", "Out for more than 6 hours, or the water below 20 °C (68 °F)? We can bring battery pumps and heaters."],
+];
+
+export type PayId = "interac" | "wallet" | "card";
+export const PAY_METHODS: { id: PayId; name: string; sub: string; icon: string }[] = [
+  { id: "interac", name: "Interac e-Transfer", sub: "We email you a request after the visit", icon: "send" },
+  { id: "wallet", name: "Apple Pay or Google Pay", sub: "Pay from your phone", icon: "phone" },
+  { id: "card", name: "Credit or debit card", sub: "Visa, Mastercard, Amex", icon: "card" },
+];
+/** Rough minutes until the technician arrives after tapping "On my way": 8 min + 1.3 min per km of road, less time already passed. */
+export const etaMinutes = (b: Pick<Booking, "enRouteAt" | "km">, now = Date.now()) => b.enRouteAt ? Math.max(2, Math.round(8 + 1.3 * (b.km || 12) - (now - b.enRouteAt) / 60000)) : 0;
 
 export type Booking = {
   id: string;
@@ -69,6 +117,13 @@ export type Booking = {
   results?: Record<string, number>;
   techNotes?: string;
   media?: TankMedia; // tank video the technician recorded at this visit
+  away?: AwayPlan & { leave: string; back: string; days: string[] }; // vacation care: the trip and each visit day
+  pay?: PayId; // how the customer chose to pay (recorded, not charged, until payments are connected)
+  coi?: boolean; // send our certificate of insurance to the building before the visit
+  building?: string; // condo / building notes for the technician, copied from the profile
+  enRouteAt?: number; // technician tapped "On my way"
+  before?: TankMedia; // photo before the work (technician)
+  after?: TankMedia; // photo after the work (technician)
 };
 
 export const SIZES: { id: SizeId; name: string; short: string; gal: number }[] = [
@@ -93,7 +148,43 @@ export const SERVICES: {
   { id: "setup", icon: "tank", name: "New tank setup", tag: "From empty stand to cycling tank", blurb: "Placement and leveling, equipment, filling, aquascape, and a cycling plan before fish go in.", base: { s: 180, m: 260, l: 380, xl: 560 }, hours: { s: 2.5, m: 3.5, l: 5, xl: 7 }, typeMult: true },
   { id: "move", icon: "truck", name: "Tank move", tag: "Livestock kept safe the whole way", blurb: "Bag livestock in tank water, drain and pack, transport, re-level and refill at the new address.", base: { s: 280, m: 380, l: 520, xl: 760 }, hours: { s: 3, m: 4, l: 6, xl: 8 }, typeMult: true },
   { id: "emergency", icon: "bolt", name: "Emergency visit", tag: "Leaks, crashes, failed equipment", blurb: "Same or next day. Stop the problem, test the water, move livestock to safety if needed.", base: { s: 150, m: 170, l: 200, xl: 240 }, hours: { s: 1.5, m: 1.5, l: 1.5, xl: 1.5 }, typeMult: false },
+  { id: "away", icon: "plane", name: "Vacation care", tag: "Feeding and checks while you're away", blurb: "We visit while you travel: feed measured portions, check every fish and the equipment, and send you a photo and a note after each visit.", base: { s: 35, m: 39, l: 45, xl: 55 }, hours: { s: 0.5, m: 0.5, l: 0.6, xl: 0.75 }, typeMult: false },
 ];
+
+/* ---------- vacation care: visits while the customer is away ---------- */
+export type AwayLevel = "feed" | "check" | "full";
+export type AwayAddon = "meet" | "feeder" | "plants";
+export type AwayPlan = { level: AwayLevel; nights: number; every: number; addons: AwayAddon[] };
+export const AWAY_DEFAULT: AwayPlan = { level: "check", nights: 7, every: 2, addons: ["meet"] };
+/** Per-visit prices by tank size (starter numbers). Travel is added per visit and folded in, like every service. */
+export const AWAY_LEVELS: { id: AwayLevel; name: string; sub: string; does: string[]; price: Record<SizeId, number>; hours: number }[] = [
+  { id: "feed", name: "Feeding visit", sub: "Quick drop-in", does: ["Measured feeding", "Every fish counted and checked", "Heater, filter and lights checked", "Photo and a note sent to you"], price: { s: 35, m: 39, l: 45, xl: 55 }, hours: 0.5 },
+  { id: "check", name: "Feed and check", sub: "Most popular", does: ["Everything in a feeding visit", "Water test: ammonia, nitrite, nitrate, pH", "Top up evaporated water", "Glass wiped, filter intake cleared"], price: { s: 49, m: 55, l: 65, xl: 79 }, hours: 0.75 },
+  { id: "full", name: "Full holiday care", sub: "Trips of a week or more", does: ["Everything in feed and check", "Partial water change once a week", "Filter media rinse", "Same technician every visit"], price: { s: 65, m: 79, l: 95, xl: 120 }, hours: 1 },
+];
+export const AWAY_EVERY = [
+  { id: 1, name: "Every day", sub: "Young fish, reefs" },
+  { id: 2, name: "Every 2 days", sub: "Most tanks" },
+  { id: 3, name: "Every 3 days", sub: "Hardy fish" },
+];
+export const AWAY_ADDONS: { id: AwayAddon; name: string; sub: string; price: number }[] = [
+  { id: "meet", name: "Meet before you leave", sub: "Key pickup, a walk-through of your tank and feeding, key back when you're home", price: 25 },
+  { id: "feeder", name: "Set up an automatic feeder", sub: "Fewer visits on long trips; we set and test it on your fish's food (feeder not included)", price: 35 },
+  { id: "plants", name: "Water your houseplants too", sub: "While we're there, at every visit", price: 5 },
+];
+/** Share of the usual travel charge on each vacation-care visit (visits are grouped on a route). */
+export const AWAY_TRAVEL_SHARE = 0.5;
+/** Longer trips (7 visits or more) save 10% on visits. */
+export const AWAY_LONG_DISC = 0.1;
+/** Visit days for a trip: leave on `leave`, back after `nights` nights, a visit every `every` days in between. */
+export function awayDays(leave: string, plan: Pick<AwayPlan, "nights" | "every">) {
+  const out: string[] = [];
+  for (let d = plan.every; d < plan.nights; d += plan.every) { const x = parseIso(leave); x.setDate(x.getDate() + d); out.push(iso(x)); }
+  if (!out.length) { const x = parseIso(leave); x.setDate(x.getDate() + Math.max(1, Math.floor(plan.nights / 2))); out.push(iso(x)); }
+  return out;
+}
+export const awayVisits = (plan: Pick<AwayPlan, "nights" | "every">) => awayDays("2026-01-05", plan).length;
+export const backDate = (leave: string, nights: number) => { const x = parseIso(leave); x.setDate(x.getDate() + nights); return iso(x); };
 
 const TASKS: Record<ServiceId, string[]> = {
   clean: ["Water test: ammonia, nitrite, nitrate, pH", "Partial water change, 20 to 30%", "Glass, decor and gravel cleaning", "Filter media rinse in tank water", "Equipment check: heater, pumps, lights", "Livestock health check"],
@@ -101,6 +192,7 @@ const TASKS: Record<ServiceId, string[]> = {
   setup: ["Site check: level floor, power, stand", "Tank and equipment placement", "Fill and condition water", "Filter, heater and lighting set up", "Aquascape", "Cycling plan explained"],
   move: ["Livestock bagged in tank water", "Drain, pack equipment, save water", "Transport to new address", "Re-level and refill", "Equipment restart and leak check", "Livestock acclimated"],
   emergency: ["Find and stop the problem", "Emergency water test", "Livestock moved to safety if needed", "Repair or replace equipment", "Follow-up plan agreed"],
+  away: ["Feed the measured portion", "Count and check every fish", "Heater, filter and lights working", "Lock up and send the customer a photo and a note"],
 };
 const SALT_TASKS = ["Protein skimmer cup cleaned", "Salinity checked and topped off"];
 
@@ -157,16 +249,30 @@ export function by<T extends { id: string }>(list: T[], id: string): T | undefin
 }
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-export function quote(s: { service: ServiceId; type: TankType; size: SizeId; recur: RecurId; city: string }) {
+export function quote(s: { service: ServiceId; type: TankType; size: SizeId; recur: RecurId; city: string; away?: AwayPlan }) {
   const svc = by(SERVICES, s.service)!;
   const type = by(TYPES, s.type)!;
   let base = svc.base[s.size];
   if (svc.typeMult) base *= type.mult;
   base = Math.round(base / 5) * 5;
   const rec = svc.id === "clean" ? by(RECUR, s.recur) : undefined;
-  const discAmt = rec ? Math.round(base * rec.disc) : 0;
+  let discAmt = rec ? Math.round(base * rec.disc) : 0;
   const km = roadKm(s.city);
-  const travel = travelFee(km);
+  let travel = travelFee(km);
+  // Vacation care: a price per visit (level and tank size) times the visits, plus add-ons; travel is per visit.
+  let visits = 0, perVisit = 0, addons = 0;
+  if (svc.id === "away") {
+    const plan = s.away || AWAY_DEFAULT;
+    const lv = by(AWAY_LEVELS, plan.level)!;
+    visits = awayVisits(plan);
+    const extra = plan.addons.includes("plants") ? 5 : 0;
+    travel = Math.round(travel * AWAY_TRAVEL_SHARE); // repeat visits are planned on a route, so each carries part of the trip
+    perVisit = lv.price[s.size] + extra + travel;
+    addons = AWAY_ADDONS.filter((a) => a.id !== "plants" && plan.addons.includes(a.id)).reduce((n, a) => n + a.price, 0);
+    base = (lv.price[s.size] + extra) * visits + addons;
+    travel = travel * (visits + (plan.addons.includes("meet") ? 1 : 0));
+    discAmt = visits >= 7 ? Math.round((lv.price[s.size] + extra) * visits * AWAY_LONG_DISC) : 0;
+  }
   const subtotal = base - discAmt + travel;
   const tax = round2(subtotal * HST);
   const total = round2(subtotal + tax);
@@ -175,7 +281,7 @@ export function quote(s: { service: ServiceId; type: TankType; size: SizeId; rec
   const bookTax = 0; // the booking charge has no HST; HST applies to the service charge only
   const bookTotal = round2(bookFee + bookTax);
   const due = round2(Math.max(0, total - bookTotal)); // after the visit: the service charge less the booking charge already paid
-  return { svc, base, discAmt, km, travel, subtotal, tax, total, monthly, bookFee, bookTax, bookTotal, due };
+  return { svc, base, discAmt, km, travel, subtotal, tax, total, monthly, bookFee, bookTax, bookTotal, due, visits, perVisit, addons };
 }
 
 /** Start of the arrival window, as a timestamp. */
@@ -209,15 +315,21 @@ export const revenue = (b: Booking) => b.subtotal || 0; // the booking charge is
 export function econ(b: Booking) {
   const svc = by(SERVICES, b.service);
   if (!svc || !b.subtotal) return null;
-  const hours = svc.hours[b.size] || 1;
+  const hours = b.away ? (by(AWAY_LEVELS, b.away.level)?.hours || 0.5) * (b.away.days?.length || 1) : svc.hours[b.size] || 1;
   const rev = revenue(b);
   const margin = rev - hours * LABOUR - (b.km != null ? 2 * b.km * TRAVEL_COST_PER_KM : LEGACY_ZONE_COST[b.zone || "A"] || 12) - b.subtotal * SUPPLY;
   return { margin, pct: margin / rev };
 }
 
-export function tasksFor(b: Pick<Booking, "service" | "type">) {
+export function tasksFor(b: Pick<Booking, "service" | "type"> & { away?: Booking["away"] }) {
   let t = [...(TASKS[b.service] || [])];
   if (chemOf(b.type) === "salt" && (b.service === "clean" || b.service === "setup")) t = t.concat(SALT_TASKS);
+  if (b.service === "away" && (b as Booking).away) {
+    const a = (b as Booking).away!;
+    if (a.level !== "feed") t.splice(3, 0, "Water test and top-up", "Wipe the glass, clear the filter intake");
+    if (a.level === "full") t.splice(5, 0, "Weekly partial water change");
+    if (a.addons.includes("plants")) t.push("Water the houseplants");
+  }
   return t;
 }
 
@@ -434,7 +546,7 @@ export function dateOptions(service: ServiceId) {
 }
 
 export function makeBooking(
-  s: { service: ServiceId; type: TankType; size: SizeId; recur: RecurId; city: string; date: string; win: string; tankName?: string; tankId?: string },
+  s: { service: ServiceId; type: TankType; size: SizeId; recur: RecurId; city: string; date: string; win: string; tankName?: string; tankId?: string; away?: AwayPlan },
   contact: { name: string; phone: string; address?: string; notes?: string; sms?: boolean; wishlist?: string[] },
   extra: Partial<Booking> = {}
 ): Booking {

@@ -3,17 +3,23 @@
 // and the customer's own livestock drawn with the species art, swimming and resting where each
 // species lives. The water itself (surface ripple, light, bubbles, specks) is TankView's WaterLife.
 // Underwater art, so it stays the same in light and dark themes (colours are artwork, not UI tokens).
-// Motion budget: at most 4 swimming fish (each on one looping value that also drives its turn,
-// tail beat and tilt), a handful of swaying plant clumps, and one shared clock for every resting
-// animal's idle motion (gobies hop, plecos breathe, shrimp rock).
+// Motion budget: one looping value per swimming fish (it also drives its turn, tail beat and tilt), a
+// handful of swaying plant clumps, and one shared clock for every bottom dweller.
+// Play: `feedAt` (a timestamp; each new value drops food) scatters flakes that sink while the fish swim
+// up to eat and the bottom dwellers gather where it lands; tapping the water startles nearby fish; `night`
+// dims the tank to moonlight. All of it rides on a few shared values (`Play`), so nothing re-renders.
 import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View, ViewStyle } from "react-native";
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient as SvgGrad, Path, Rect, Stop } from "react-native-svg";
 import { CritterArt } from "./Icon";
 import { Critter, SizeId, STOCK, TankType, chemOf } from "../data";
 
 type Transform = NonNullable<ViewStyle["transform"]>;
+type SV = { value: number };
+/** Shared values for feeding and startling: `feed` 0..1 how hungry-and-close the fish are, `drop` 0..1 how far
+ *  the food has sunk, food position in points, `startle` 0..1 and where the glass was tapped. */
+type Play = { feed: SV; drop: SV; fx: SV; fy0: SV; fy1: SV; startle: SV; tx: SV; ty: SV };
 
 // Scenery is designed on a 400 x 210 canvas, anchored to the bottom of the tank.
 const VW = 400, VH = 210;
@@ -78,7 +84,7 @@ function placeFor(art: string, kind: "fish" | "inv", i: number, lane: number): P
  * of snapping round), a quick tail-beat wiggle, gentle bobbing and meandering, and the body tilting
  * nose-up when rising and nose-down when diving.
  */
-function Swimmer({ art, x0, x1, y, size, dur, delay = 0, bob = 4, meander = 0, label, onPress }: { art: string; x0: number; x1: number; y: number; size: number; dur: number; delay?: number; bob?: number; meander?: number; label: string; onPress?: () => void }) {
+function Swimmer({ art, x0, x1, y, size, dur, delay = 0, bob = 4, meander = 0, label, onPress, play, jit = 0 }: { art: string; x0: number; x1: number; y: number; size: number; dur: number; delay?: number; bob?: number; meander?: number; label: string; onPress?: () => void; play: Play; jit?: number }) {
   // Starts just past the turn so the fish is visible (not mid-turn) while waiting for its delay.
   const p = useSharedValue(0.06);
   useEffect(() => {
@@ -94,13 +100,28 @@ function Swimmer({ art, x0, x1, y, size, dur, delay = 0, bob = 4, meander = 0, l
     const speed = Math.sin(Math.PI * t); // fastest mid-tank, slowest at the turns
     const dy = 3 * bob * Math.cos(Math.PI * 3 * u) + meander * Math.cos(Math.PI * u); // vertical velocity
     const tilt = Math.max(-14, Math.min(14, dy * 0.7)) * (facing >= 0 ? 1 : -1);
-    const wag = Math.sin(u * Math.PI * beats) * (1.2 + 2.2 * speed);
+    const bx = x0 + eased * range, by = Math.sin(u * Math.PI * 3) * bob + Math.sin(u * Math.PI) * meander;
+    // feeding: swim towards the sinking food (each fish a little off to the side so they crowd round it)
+    const f = play.feed.value;
+    const foodY = play.fy0.value + (play.fy1.value - play.fy0.value) * Math.min(1, play.drop.value * 1.3);
+    const tx = play.fx.value - size / 2 + jit, ty = foodY - y + jit * 0.4;
+    let X = bx + (tx - bx) * f * 0.85, Y = by + (ty - by) * f * 0.85;
+    // startled: dart away from where the glass was tapped, more the closer the fish is
+    const st = play.startle.value;
+    if (st > 0.01) {
+      const dx = X + size / 2 - play.tx.value, dy = Y + y - play.ty.value, d = Math.max(8, Math.sqrt(dx * dx + dy * dy));
+      const push = st * Math.max(0, 1 - d / 160) * 70;
+      X += (dx / d) * push; Y += (dy / d) * push * 0.6;
+    }
+    const toFood = Math.max(-1, Math.min(1, (play.fx.value - (bx + size / 2)) / 20));
+    const face = facing + (toFood - facing) * Math.min(1, f * 1.5);
+    const wag = Math.sin(u * Math.PI * beats * (1 + f + st)) * (1.2 + 2.2 * speed + 2 * (f + st));
     return {
       transform: [
-        { translateX: x0 + eased * range },
-        { translateY: Math.sin(u * Math.PI * 3) * bob + Math.sin(u * Math.PI) * meander },
-        { rotate: `${tilt + wag}deg` },
-        { scaleX: -facing }, // the art faces left
+        { translateX: X },
+        { translateY: Y },
+        { rotate: `${tilt * (1 - f) + wag}deg` },
+        { scaleX: -face }, // the art faces left
         { scaleY: 1 + 0.03 * Math.cos(u * Math.PI * beats) },
       ] as Transform,
     };
@@ -140,16 +161,20 @@ export const roamOf = (art: string, kind: "fish" | "inv") => ROAM[art] || (kind 
 /** A bottom dweller, on one clock shared by all of them (each at its own phase): it wanders slowly back and forth
  *  over `roam` points, turning round smoothly at each end, while idling (gobies hop, plecos breathe, shrimp rock).
  *  `dir` starts some going left and some going right. */
-function Rester({ art, x, y, size, roam, sp, dir, clock, phase, ground, label, onPress }: { art: string; x: number; y: number; size: number; roam: number; sp: number; dir: number; clock: { value: number }; phase: number; ground: boolean; label: string; onPress?: () => void }) {
+function Rester({ art, x, y, size, roam, sp, dir, clock, phase, ground, label, onPress, play }: { art: string; x: number; y: number; size: number; roam: number; sp: number; dir: number; clock: { value: number }; phase: number; ground: boolean; label: string; onPress?: () => void; play: Play }) {
   const m = IDLE[art] || { bob: 0.5, breathe: 0.02, rock: 1 };
   const h = (size * 32) / 48;
   const a = useAnimatedStyle(() => {
     const c = clock.value + phase;
     const w = c * sp + dir;
-    const face = Math.max(-1, Math.min(1, Math.cos(w) * 2.5)); // +1 moving right, -1 moving left
+    // once the food reaches the bottom, bottom dwellers shuffle towards it (a little way, they are slow)
+    const g = play.feed.value * Math.max(0, Math.min(1, (play.drop.value - 0.55) * 3));
+    const pull = Math.max(-size * 2, Math.min(size * 2, play.fx.value - x)) * g;
+    const face0 = Math.max(-1, Math.min(1, Math.cos(w) * 2.5)); // +1 moving right, -1 moving left
+    const face = g > 0.2 && Math.abs(pull) > 2 ? (pull > 0 ? 1 : -1) : face0;
     return {
       transform: [
-        { translateX: Math.sin(w) * roam },
+        { translateX: Math.sin(w) * roam * (1 - g) + pull },
         { translateY: -Math.max(0, Math.sin(c)) * m.bob },
         { rotate: `${Math.sin(c * 0.7) * m.rock}deg` },
         { scaleX: -face }, // the art faces left
@@ -157,7 +182,10 @@ function Rester({ art, x, y, size, roam, sp, dir, clock, phase, ground, label, o
       ] as Transform,
     };
   });
-  const sh = useAnimatedStyle(() => ({ transform: [{ translateX: Math.sin((clock.value + phase) * sp + dir) * roam }] }));
+  const sh = useAnimatedStyle(() => {
+    const g = play.feed.value * Math.max(0, Math.min(1, (play.drop.value - 0.55) * 3));
+    return { transform: [{ translateX: Math.sin((clock.value + phase) * sp + dir) * roam * (1 - g) + Math.max(-size * 2, Math.min(size * 2, play.fx.value - x)) * g }] };
+  });
   return (
     <>
       {ground ? <Animated.View pointerEvents="none" style={[{ position: "absolute", left: x - size * 0.36, top: y - 2, width: size * 0.72, height: 4, borderRadius: size, backgroundColor: "rgba(4,14,26,0.16)" }, sh]} /> : null}
@@ -463,6 +491,25 @@ function decorLayers(): Layer[] {
   ];
 }
 
+/** Food flakes: they land on the surface around `fx`, sink slowly with a wobble, and fade as they are eaten. */
+function Flake({ i, play, top, bottom, sc }: { i: number; play: Play; top: number; bottom: number; sc: number }) {
+  const off = ((i * 37) % 23 - 11) * 2.2 * sc, speed = 0.75 + ((i * 53) % 10) / 20, sz = (2.2 + (i % 3) * 0.8) * sc;
+  const col = ["#f59e0b", "#ef4444", "#fbbf24", "#a16207", "#f97316"][i % 5];
+  const a = useAnimatedStyle(() => {
+    const d = Math.min(1, play.drop.value * speed);
+    const eaten = Math.max(0, Math.min(1, (play.drop.value - 0.35 - (i % 5) * 0.08) * 4)) * (i % 4 === 0 ? 0.4 : 1);
+    return {
+      opacity: play.feed.value > 0.01 || play.drop.value < 1 ? (1 - eaten) * Math.min(1, play.drop.value * 20) : 0,
+      transform: [
+        { translateX: play.fx.value + off + Math.sin(d * 9 + i) * 4 * sc },
+        { translateY: top + (bottom - top) * d },
+        { rotate: `${d * 300 + i * 40}deg` },
+      ] as Transform,
+    };
+  });
+  return <Animated.View pointerEvents="none" style={[{ position: "absolute", left: -sz / 2, top: -sz / 2, width: sz, height: sz * 0.7, borderRadius: sz * 0.2, backgroundColor: col }, a]} />;
+}
+
 /** The air stone's bubble curtain: a few bubbles rising and wobbling, all on one looping value. */
 function BubbleCurtain({ x, y0, y1, sc }: { x: number; y0: number; y1: number; sc: number }) {
   const t = useSharedValue(0);
@@ -569,7 +616,7 @@ function SceneLayer({ layer, w, h, sc, offX, offY }: { layer: Layer; w: number; 
 /* ---------------- the tank ---------------- */
 
 /** `onFish`: tapping a drawn animal opens its details. */
-export function TankScene({ type, size = "m", stock, height = 210, onFish }: { type: TankType; size?: SizeId; stock?: Critter[]; height?: number; onFish?: (c: Critter) => void }) {
+export function TankScene({ type, size = "m", stock, height = 210, onFish, feedAt, night }: { type: TankType; size?: SizeId; stock?: Critter[]; height?: number; onFish?: (c: Critter) => void; feedAt?: number; night?: boolean }) {
   const salt = chemOf(type) === "salt";
   const look = salt ? "salt" : type === "planted" ? "planted" : "fresh";
   const animals = stock || STOCK[chemOf(type)];
@@ -586,6 +633,24 @@ export function TankScene({ type, size = "m", stock, height = 210, onFish }: { t
   // one clock for every resting animal's idle motion
   const clock = useSharedValue(0);
   useEffect(() => { clock.value = withRepeat(withTiming(Math.PI * 2 * 10, { duration: 34000, easing: Easing.linear }), -1, false); }, []);
+
+  // Feeding and startling (see Play).
+  const play: Play = {
+    feed: useSharedValue(0), drop: useSharedValue(1), fx: useSharedValue(200), fy0: useSharedValue(20), fy1: useSharedValue(150),
+    startle: useSharedValue(0), tx: useSharedValue(0), ty: useSharedValue(0),
+  };
+  useEffect(() => {
+    if (!feedAt || !w) return;
+    play.fx.value = px(110 + ((feedAt / 7) % 180)); // a different spot each time, in open water
+    play.fy0.value = py(22); play.fy1.value = py(170);
+    play.drop.value = 0;
+    play.drop.value = withTiming(1, { duration: 7000, easing: Easing.linear });
+    play.feed.value = withSequence(withTiming(1, { duration: 900, easing: Easing.out(Easing.quad) }), withDelay(5400, withTiming(0, { duration: 1600, easing: Easing.inOut(Easing.quad) })));
+  }, [feedAt, w]);
+  const tapGlass = (e: { nativeEvent: { locationX: number; locationY: number } }) => {
+    play.tx.value = e.nativeEvent.locationX; play.ty.value = e.nativeEvent.locationY;
+    play.startle.value = withSequence(withTiming(1, { duration: 140, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: 2200, easing: Easing.inOut(Easing.quad) }));
+  };
 
   // One drawing per animal, from its species' places, keeping the swimming count inside the budget.
   let swimmers = 0;
@@ -613,14 +678,19 @@ export function TankScene({ type, size = "m", stock, height = 210, onFish }: { t
         <Rect x={0} y={0} width={VW} height={height} fill={`url(#water-${look})`} />
       </Svg>
       {w ? layers.map((l, i) => <SceneLayer key={look + i} layer={l} w={w} h={height} sc={sc} offX={offX} offY={offY} />) : null}
+      {/* tapping the water (not a fish) startles the fish nearby */}
+      <Pressable onPress={tapGlass} style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Tap the glass" />
       {w && look === "fresh" ? <BubbleCurtain x={px(301)} y0={py(192)} y1={py(12)} sc={sc} /> : null}
       {w ? placed.map(({ art, p, key, c }) => p.mode === "swim" ? (
-        <Swimmer key={key} art={art} label={`${c.name}, tap for details`} onPress={onFish ? () => onFish(c) : undefined} x0={px(p.x0)} x1={px(p.x1)} y={py(p.y)} size={p.size * k} dur={p.dur} delay={p.delay} bob={p.bob} meander={(p.meander || 0) * sc} />
+        <Swimmer key={key} play={play} jit={(((key.length * 7 + Number(key.slice(-1)) * 13) % 9) - 4) * 5 * sc} art={art} label={`${c.name}, tap for details`} onPress={onFish ? () => onFish(c) : undefined} x0={px(p.x0)} x1={px(p.x1)} y={py(p.y)} size={p.size * k} dur={p.dur} delay={p.delay} bob={p.bob} meander={(p.meander || 0) * sc} />
       ) : (
-        <Rester key={key} art={art} label={`${c.name}, tap for details`} onPress={onFish ? () => onFish(c) : undefined} x={px(p.x)} y={py(p.y)} size={p.size * k}
+        <Rester key={key} play={play} art={art} label={`${c.name}, tap for details`} onPress={onFish ? () => onFish(c) : undefined} x={px(p.x)} y={py(p.y)} size={p.size * k}
           roam={Math.max(0, Math.min(roamOf(c.art, c.kind).range, p.x - 14, VW - 14 - p.x)) * sc} sp={roamOf(c.art, c.kind).sp}
           dir={(p.flip ? Math.PI : 0) + (Number(key.slice(-1)) % 2) * Math.PI + p.x * 0.013} clock={clock} phase={key.length * 1.7 + p.x * 0.05} ground={p.y >= 188} />
       )) : null}
+      {w ? Array.from({ length: 12 }).map((_, i) => <Flake key={i} i={i} play={play} top={py(16)} bottom={py(194)} sc={sc} />) : null}
+      {/* lights off: moonlight */}
+      {night ? <Animated.View entering={FadeIn.duration(600)} exiting={FadeOut.duration(600)} pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(3,10,32,0.55)" }]} /> : null}
     </View>
   );
 }

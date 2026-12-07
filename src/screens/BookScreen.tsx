@@ -3,24 +3,32 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-na
 import Animated, { FadeIn, FadeInDown, FadeOut, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { C, F, R, T } from "../theme";
 import { Icon } from "../components/Icon";
-import { Badge, Btn, Check, Chips, Field, Label, Ledger, Panel, Press, Screen, SecHeader, Segmented, Title, haptic, layout } from "../components/ui";
+import { Badge, Btn, Check, Chips, Field, Label, Ledger, Panel, Press, Screen, SecHeader, Segmented, Stepper, Title, haptic, layout } from "../components/ui";
 import { useStore } from "../store";
 import { FishChips } from "../components/SpeciesThumb";
 import { TankThumb } from "../components/TankView";
 import {
   ALL_IDEAS, CITIES, RECUR, SERVICES, SIZES, TYPES, WINDOWS, by, addressLine, dateOptions, fmtDate, fmtDur, makeBooking, phoneOk, money, money0, quote,
-  RecurId, ServiceId, SizeId, TankType,
+  AWAY_ADDONS, AWAY_DEFAULT, AWAY_EVERY, AWAY_LEVELS, PAY_METHODS, awayDays, backDate, buildingLine,
+  AwayPlan, PayId, RecurId, ServiceId, SizeId, TankType,
 } from "../data";
 
 export default function BookScreen({ showSheet, closeSheet, openReport }: { showSheet: (n: React.ReactNode) => void; closeSheet: () => void; openReport: (id: string) => void }) {
-  const { tank, tanks, selectTank, wish, clearWish, addBooking, profile, setProfile, setProfileOpen } = useStore();
+  const { tank, tanks, selectTank, wish, clearWish, addBooking, profile, setProfile, setProfileOpen, preset, setPreset } = useStore();
   const hasProfile = !!(profile.name.trim() && profile.phone.trim() && profile.street.trim());
-  const [service, setService] = useState<ServiceId>("clean");
+  // "Going away?" and the winter card open Book with a service (and a note) already chosen.
+  const [service, setService] = useState<ServiceId>(preset?.service || "clean");
+  useEffect(() => { if (preset) setPreset(null); }, []);
+  const [trip, setTrip] = useState<AwayPlan>(AWAY_DEFAULT); // vacation care
+  const patchTrip = (p: Partial<AwayPlan>) => { haptic.tap(); setTrip((t) => ({ ...t, ...p })); };
+  const [pay, setPay] = useState<PayId>(profile.pay || "interac");
+  const building = buildingLine(profile);
+  const [coi, setCoi] = useState(profile.home === "condo");
   const [recur, setRecur] = useState<RecurId>("w4");
   const [city, setCity] = useState(hasProfile ? profile.city : "Toronto");
   const [date, setDate] = useState("");
   const [win, setWin] = useState("am");
-  const [notes, setNotes] = useState("");
+  const [notes, setNotes] = useState(preset?.note || "");
   const [sms, setSms] = useState(profile.smsEta);
   const [away, setAway] = useState(false);
   // Tick "Use the details in my profile" to book with the saved profile; untick to enter other details.
@@ -36,7 +44,9 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
 
   const days = useMemo(() => dateOptions(service), [service]);
   useEffect(() => { if (date && !days.some((d) => d.id === date)) setDate(""); }, [days]);
-  const q = quote({ service, type: tank.type, size: tank.size, recur, city });
+  const isAway = service === "away";
+  const q = quote({ service, type: tank.type, size: tank.size, recur, city, away: trip });
+  const tripDays = useMemo(() => (isAway && date ? awayDays(date, trip) : []), [isAway, date, trip.nights, trip.every]);
   const wishItems = wish.map((id) => by(ALL_IDEAS, id)).filter(Boolean);
 
   const shake = useSharedValue(0);
@@ -47,18 +57,25 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
   };
 
   const submit = () => {
-    if (!date) return fail("Pick a day for the visit.");
+    if (!date) return fail(isAway ? "Pick the day you leave." : "Pick a day for the visit.");
     if (!det.name.trim()) return fail("Add your name.");
     if (!phoneOk(det.phone)) return fail("Add a phone number we can reach you on.");
     if (!det.address.trim()) return fail("Add the address for the visit.");
     setErr("");
+    const days = awayDays(date, trip);
+    const first = isAway ? (trip.addons.includes("meet") ? date : days[0]) : date;
     const b = makeBooking(
-      { service, type: tank.type, size: tank.size, recur, city, date, win, tankName: tank.name, tankId: tank.id },
+      { service, type: tank.type, size: tank.size, recur, city, date: first, win, tankName: tank.name, tankId: tank.id, away: isAway ? trip : undefined },
       {
         name: det.name.trim(), phone: det.phone.trim(), address: det.address.trim(), sms, wishlist: wishItems.map((i) => i!.name),
-        notes: [notes.trim(), useProfile && profile.access ? `Access: ${profile.access}` : "", away ? "(Customer may not be home.)" : ""].filter(Boolean).join(" "),
+        notes: [notes.trim(), useProfile && profile.access ? `Access: ${profile.access}` : "", away || isAway ? "(Customer may not be home.)" : ""].filter(Boolean).join(" "),
+      },
+      {
+        pay, coi: building ? coi : undefined, building: building || undefined,
+        away: isAway ? { ...trip, leave: date, back: backDate(date, trip.nights), days } : undefined,
       }
     );
+    if (pay !== profile.pay) setProfile({ pay });
     // First booking fills in any blank profile details, so the next booking is quicker.
     if (!hasProfile) {
       setProfile({ name: profile.name || det.name.trim(), phone: profile.phone || det.phone.trim(), street: profile.street || det.address.trim(), city: profile.street ? profile.city : city });
@@ -75,7 +92,7 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
           <Icon name="check" size={34} color={C.primary} width={2.6} />
         </Animated.View>
         <Text style={[T.h1, { fontFamily: F.mono, textAlign: "center" }]}>{b.ref}</Text>
-        <Text style={[T.body, { textAlign: "center" }]}>{by(SERVICES, b.service)!.name} on {fmtDate(b.date)}, {by(WINDOWS, b.win)!.name}, in {b.city}.</Text>
+        <Text style={[T.body, { textAlign: "center" }]}>{b.away ? `Vacation care: ${b.away.days.length} visit${b.away.days.length > 1 ? "s" : ""} while you're away, ${fmtDate(b.away.leave, false)} to ${fmtDate(b.away.back, false)}, in ${b.city}.` : `${by(SERVICES, b.service)!.name} on ${fmtDate(b.date)}, ${by(WINDOWS, b.win)!.name}, in ${b.city}.`}</Text>
         <Text style={[T.small, { textAlign: "center" }]}>Booking charge of {money(b.bookTotal || 0)} paid, and it comes off your service charge. We will confirm your arrival window by text or phone.</Text>
         <Btn label="View visit details" onPress={() => { closeSheet(); openReport(b.id); }} />
         <Btn label="Done" kind="sec" onPress={closeSheet} />
@@ -108,8 +125,8 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
           <SecHeader title="Select service" right={<Label>Priced for your tank</Label>} />
           {SERVICES.map((s) => {
             const on = s.id === service;
-            const sq = quote({ service: s.id, type: tank.type, size: tank.size, recur: "once", city });
-            const price = sq.base + sq.travel;
+            const sq = quote({ service: s.id, type: tank.type, size: tank.size, recur: "once", city, away: { ...AWAY_DEFAULT, level: "feed", addons: [] } });
+            const price = s.id === "away" ? sq.perVisit : sq.base + sq.travel;
             return (
               <Press key={s.id} scaleTo={0.985} onPress={() => setService(s.id)} accessibilityRole="radio" accessibilityState={{ selected: on }}
                 style={{ gap: 10, padding: 14, borderRadius: R.lg, borderWidth: 1, borderColor: on ? C.primary : C.line, backgroundColor: on ? C.sel : C.glass }}>
@@ -125,8 +142,8 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
                 </View>
                 {on ? <Animated.Text entering={FadeIn.duration(200)} style={T.body2}>{s.blurb}</Animated.Text> : null}
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: C.bg, borderRadius: R.sm, paddingHorizontal: 10, paddingVertical: 8 }}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Icon name="clock" size={15} color={C.muted} /><Text style={T.small}>~{fmtDur(s.hours[tank.size])}</Text></View>
-                  <Animated.Text key={price} entering={FadeInDown.springify().damping(16)} style={{ fontFamily: F.head700, fontSize: 18, color: C.ink }}>{money0(price)}</Animated.Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Icon name="clock" size={15} color={C.muted} /><Text style={T.small}>~{fmtDur(s.hours[tank.size])}{s.id === "away" ? " a visit" : ""}</Text></View>
+                  <Animated.Text key={price} entering={FadeInDown.springify().damping(16)} style={{ fontFamily: F.head700, fontSize: 18, color: C.ink }}>{s.id === "away" ? <Text style={T.small}>from </Text> : null}{money0(price)}{s.id === "away" ? <Text style={T.small}> a visit</Text> : null}</Animated.Text>
                 </View>
               </Press>
             );
@@ -142,8 +159,83 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
           </Animated.View>
         ) : null}
 
+        {isAway ? (
+          <Animated.View entering={FadeInDown.springify().damping(18)} exiting={FadeOut.duration(150)} layout={layout}>
+            <Panel>
+              <SecHeader title="While you're away" right={<Label color={C.primary}>Photo after every visit</Label>} />
+              {AWAY_LEVELS.map((lv) => {
+                const on = lv.id === trip.level;
+                return (
+                  <Press key={lv.id} scaleTo={0.985} onPress={() => patchTrip({ level: lv.id })} accessibilityRole="radio" accessibilityState={{ selected: on }}
+                    style={{ gap: 8, padding: 12, borderRadius: R.lg, borderWidth: 1, borderColor: on ? C.primary : C.line2, backgroundColor: on ? C.sel : C.sLow }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={T.h3}>{lv.name}</Text>
+                        <Text style={T.small}>{lv.sub}</Text>
+                      </View>
+                      <Text style={{ fontFamily: F.head700, fontSize: 17, color: C.ink }}>{money0(lv.price[tank.size] + q.travel / Math.max(1, q.visits + (trip.addons.includes("meet") ? 1 : 0)))}<Text style={T.small}> a visit</Text></Text>
+                      <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: on ? C.tertiary : C.radioOff, backgroundColor: on ? C.tertiary : C.sTop, alignItems: "center", justifyContent: "center" }}>
+                        {on ? <Animated.View entering={ZoomIn.springify().damping(12)}><Icon name="check" size={12} color={C.onPrimary} width={3} /></Animated.View> : null}
+                      </View>
+                    </View>
+                    {on ? (
+                      <Animated.View entering={FadeIn.duration(200)} style={{ gap: 4 }}>
+                        {lv.does.map((d) => (
+                          <View key={d} style={{ flexDirection: "row", gap: 8, alignItems: "center" }}><Icon name="check" size={13} color={C.ok} width={2.4} /><Text style={T.body2}>{d}</Text></View>
+                        ))}
+                      </Animated.View>
+                    ) : null}
+                  </Press>
+                );
+              })}
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Label>How long are you away?</Label>
+                  <Text style={T.small}>Nights away from home</Text>
+                </View>
+                <Stepper value={trip.nights} min={2} max={30} onChange={(n) => patchTrip({ nights: n })} label="nights away" unit={trip.nights === 1 ? "night" : "nights"} />
+              </View>
+              <Label>How often should we visit?</Label>
+              <Segmented<string> items={AWAY_EVERY.map((e) => ({ id: String(e.id), label: e.name, sub: e.sub }))} value={String(trip.every)} onChange={(id) => patchTrip({ every: Number(id) })} />
+              <Label>Add-ons</Label>
+              {AWAY_ADDONS.map((a) => {
+                const on = trip.addons.includes(a.id);
+                return (
+                  <Press key={a.id} scaleTo={0.99} onPress={() => patchTrip({ addons: on ? trip.addons.filter((x) => x !== a.id) : [...trip.addons, a.id] })} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
+                    style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, minHeight: 48, borderRadius: R.lg, borderWidth: 1, borderColor: on ? C.primary : C.line2, backgroundColor: on ? C.sel : C.sLow }}>
+                    <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: on ? C.primary : C.radioOff, backgroundColor: on ? C.primary : "transparent", alignItems: "center", justifyContent: "center" }}>
+                      {on ? <Animated.View entering={ZoomIn.springify().damping(12)}><Icon name="check" size={13} color={C.onPrimary} width={3} /></Animated.View> : null}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={T.h3}>{a.name}</Text>
+                      <Text style={T.small}>{a.sub}</Text>
+                    </View>
+                    <Text style={[T.body, { fontFamily: F.mono }]}>+{money0(a.price)}{a.id === "plants" ? "/visit" : ""}</Text>
+                  </Press>
+                );
+              })}
+              <View style={{ gap: 8, padding: 12, borderRadius: R.lg, backgroundColor: C.bg }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                  <Label>Your visit plan</Label>
+                  <Badge text={`${q.visits} visit${q.visits > 1 ? "s" : ""}${q.discAmt ? " · 10% off" : ""}`} tone="tert" />
+                </View>
+                {date ? (
+                  <Animated.View key={date + trip.nights + trip.every + trip.addons.join()} entering={FadeIn.duration(220)} style={{ gap: 6 }}>
+                    {trip.addons.includes("meet") ? <PlanDay icon="key" when={fmtDate(date)} what="We meet you and pick up the key" /> : null}
+                    {tripDays.map((d, i) => <PlanDay key={d} icon="food" when={fmtDate(d)} what={`Visit ${i + 1}: ${by(AWAY_LEVELS, trip.level)!.name.toLowerCase()}${trip.level === "full" && i % Math.max(1, Math.round(7 / trip.every)) === Math.max(1, Math.round(7 / trip.every)) - 1 ? " + water change" : ""}`} />)}
+                    <PlanDay icon="heart" when={fmtDate(backDate(date, trip.nights))} what="You're home. Welcome back!" last />
+                  </Animated.View>
+                ) : (
+                  <Text style={T.small}>Pick the day you leave below to see each visit day.</Text>
+                )}
+                {q.visits >= 7 ? null : <Text style={T.small}>Trips with 7 or more visits save 10%.</Text>}
+              </View>
+            </Panel>
+          </Animated.View>
+        ) : null}
+
         <Panel index={3}>
-          <SecHeader title="Service window" right={<Label color={date ? C.primary : C.muted}>{date ? fmtDate(date) : "Pick a day"}</Label>} />
+          <SecHeader title={isAway ? "When you leave" : "Service window"} right={<Label color={date ? C.primary : C.muted}>{date ? fmtDate(date) : isAway ? "Day you leave" : "Pick a day"}</Label>} />
           <Label>City</Label>
           <Chips items={Object.keys(CITIES).map((c) => ({ id: c, label: c }))} value={city} onChange={pickCity} />
           <Text style={[T.small, { marginTop: -4 }]}>Prices include travel to {city}.</Text>
@@ -160,6 +252,7 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
               );
             })}
           </ScrollView>
+          {isAway ? <Label>Time for each visit</Label> : null}
           {WINDOWS.map((w) => {
             const on = w.id === win;
             return (
@@ -183,7 +276,8 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
             </Animated.View>
           ) : null}
           <Check label="Text me when the technician is 15 minutes away" value={sms} onChange={setSms} />
-          <Check label="I may not be home. I will leave access instructions in the notes" value={away} onChange={setAway} />
+          {isAway ? null : <Check label="I may not be home. I will leave access instructions in the notes" value={away} onChange={setAway} />}
+          {building ? <Check label="Send PetMe's certificate of insurance to my building before the visit" value={coi} onChange={setCoi} /> : null}
         </Panel>
 
         <Panel index={5}>
@@ -216,7 +310,23 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
           )}
         </Panel>
 
-        <Panel index={6} flat>
+        <Panel index={6}>
+          <SecHeader title="How you'll pay" right={<Label>After the visit</Label>} />
+          {PAY_METHODS.map((m) => {
+            const on = m.id === pay;
+            return (
+              <Press key={m.id} scaleTo={0.985} onPress={() => { haptic.tap(); setPay(m.id); }} accessibilityRole="radio" accessibilityState={{ selected: on }}
+                style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: R.lg, borderWidth: 1, borderColor: on ? C.primary : C.line2, backgroundColor: on ? C.sel : C.sLow }}>
+                <Icon name={m.icon} color={C.tertiary} />
+                <View style={{ flex: 1 }}><Text style={T.h3}>{m.name}</Text><Text style={T.small}>{m.sub}</Text></View>
+                <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: on ? C.tertiary : C.radioOff, backgroundColor: on ? C.tertiary : C.sTop }} />
+              </Press>
+            );
+          })}
+          <Text style={T.small}>Prototype: your choice is saved with the booking. Nothing is charged in this app yet.</Text>
+        </Panel>
+
+        <Panel index={7} flat>
           <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
             <Label>Billing summary</Label>
             {service === "clean" && recur !== "once" ? <Label color={C.primary}>{by(RECUR, recur)!.name}</Label> : null}
@@ -233,8 +343,10 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
           <View style={{ height: 6 }} />
           <Ledger
             rows={[
-              [`Service: ${q.svc.name}`, money(q.base + q.travel)],
-              ...(q.discAmt ? [["Plan discount", money(-q.discAmt), true] as [string, string, boolean]] : []),
+              ...(isAway
+                ? [[`Vacation care, ${q.visits} visit${q.visits > 1 ? "s" : ""}`, money(q.base - q.addons + q.travel)] as [string, string], ...(q.addons ? [["Add-ons", money(q.addons)] as [string, string]] : [])]
+                : [[`Service: ${q.svc.name}`, money(q.base + q.travel)] as [string, string]]),
+              ...(q.discAmt ? [[isAway ? "Longer trip saving" : "Plan discount", money(-q.discAmt), true] as [string, string, boolean]] : []),
               ["HST 13%", money(q.tax)],
               ["Booking charge already paid", money(-q.bookTotal), true],
             ]}
@@ -247,9 +359,27 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
         <Animated.View style={shakeStyle}>
           <Btn label={`Confirm and pay ${money(q.bookTotal)}`} icon="cal" onPress={submit} />
         </Animated.View>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 14, marginTop: -4 }}>
+          {[["shield", "Insured visits"], ["user", "Background-checked technicians"], ["phone", "Support 24/7"]].map(([i, t]) => (
+            <View key={t} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}><Icon name={i} size={14} color={C.ok} width={2} /><Text style={[T.small, { fontSize: 12 }]}>{t}</Text></View>
+          ))}
+        </View>
         {err ? <Animated.Text entering={FadeIn} style={{ color: C.crit, fontFamily: F.body500, textAlign: "center", marginTop: -6 }}>{err}</Animated.Text> : null}
         <Text style={[T.small, { textAlign: "center", marginTop: -6 }]}>You pay {money(q.bookTotal)} now to reserve your visit and the remaining {money(q.due)} after it. Cancellations more than 24 hours ahead are refunded in full.</Text>
       </Screen>
     </KeyboardAvoidingView>
+  );
+}
+
+/** One day in the vacation-care plan: icon, date and what happens. */
+function PlanDay({ icon, when, what, last }: { icon: string; when: string; what: string; last?: boolean }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+      <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: last ? C.primaryTint : C.sHigh }}>
+        <Icon name={icon} size={14} color={last ? C.primary : C.tertiary} width={2} />
+      </View>
+      <Text style={[T.small, { width: 92, color: C.ink2 }]}>{when}</Text>
+      <Text style={[T.body2, { flex: 1 }]}>{what}</Text>
+    </View>
   );
 }

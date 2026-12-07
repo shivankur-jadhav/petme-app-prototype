@@ -1,5 +1,6 @@
 import React from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useMediaUri } from "../webMedia";
 import Animated, { FadeIn, SlideInRight, SlideOutRight, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { C, F, R, T, themed } from "../theme";
@@ -9,7 +10,13 @@ import { MetricGrid, TabId } from "../components/visuals";
 import { TankPill, TankView, mediaCaption } from "../components/TankView";
 import { byNewest, useStore } from "../store";
 import { FishChips } from "../components/SpeciesThumb";
-import { Booking, RECUR, SERVICES, SIZES, TYPES, WINDOWS, by, fmtDate, cancelPatch, fmtDur, grandTotal, dueAfter, metricsFor, money, refundable, tasksFor } from "../data";
+import { AWAY_ADDONS, AWAY_LEVELS, PAY_METHODS, TankMedia, etaMinutes, Booking, RECUR, SERVICES, SIZES, TYPES, WINDOWS, by, fmtDate, cancelPatch, fmtDur, grandTotal, dueAfter, metricsFor, money, refundable, tasksFor } from "../data";
+
+/** Small square preview of a saved photo (works for files on the phone and photos kept in the browser). */
+export function Snap({ media, size = 64 }: { media: TankMedia; size?: number }) {
+  const uri = useMediaUri(media.uri);
+  return <View style={{ width: size, height: size, borderRadius: R.sm, overflow: "hidden", backgroundColor: C.sHigh }}>{uri ? <Image source={{ uri }} style={{ width: size, height: size }} /> : null}</View>;
+}
 
 export const STATUS: Record<string, [string, string]> = { new: ["Requested", "tert"], confirmed: ["Confirmed", "cyan"], done: ["Completed", "ok"], cancelled: ["Cancelled", "slate"] };
 export const StatusBadge = ({ s }: { s: string }) => <Badge text={STATUS[s]?.[0] || s} tone={STATUS[s]?.[1] || "slate"} dot pulse={s === "new" || s === "confirmed"} />;
@@ -75,9 +82,20 @@ export function ReportScreen({ id, onClose, go }: { id: string; onClose: () => v
           <Text style={T.small}>{(b.tankName ? b.tankName + " · " : "") + tankLine(b)}</Text>
         </Animated.View>
 
+        {b.enRouteAt && b.status === "confirmed" ? (
+          <Animated.View entering={FadeIn.duration(250)} style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: R.lg, borderWidth: 1, borderColor: C.primary, backgroundColor: C.sel }}>
+            <Icon name="truck" color={C.primary} />
+            <View style={{ flex: 1 }}>
+              <Text style={T.h3}>Your technician is on the way</Text>
+              <Text style={T.small}>About {etaMinutes(b)} minutes away.</Text>
+            </View>
+            <Badge text="On the way" dot pulse />
+          </Animated.View>
+        ) : null}
+
         <Panel index={1}>
           <View style={s.tiles}>
-            {[["Date", fmtDate(b.date, false), by(WINDOWS, b.win)?.sub || ""], ["Duration", fmtDur(svc.hours[b.size]), done ? "On site" : "Estimated"], ["Tasks", `${done ? tasks.length : 0}/${tasks.length}`, done ? "Completed" : "Planned"]].map(([k, v, sub], i) => (
+            {[["Date", fmtDate(b.date, false), by(WINDOWS, b.win)?.sub || ""], b.away ? ["Visits", String(b.away.days.length), `Every ${b.away.every > 1 ? b.away.every + " days" : "day"}`] : ["Duration", fmtDur(svc.hours[b.size]), done ? "On site" : "Estimated"], ["Tasks", `${done ? tasks.length : 0}/${tasks.length}`, done ? "Completed" : "Planned"]].map(([k, v, sub], i) => (
               <View key={k} style={[s.tile, i < 2 && { borderRightWidth: 1, borderRightColor: C.hair }]}>
                 <Label>{k}</Label>
                 <Text style={{ fontFamily: F.head600, fontSize: 17, color: C.ink }}>{v}</Text>
@@ -90,6 +108,18 @@ export function ReportScreen({ id, onClose, go }: { id: string; onClose: () => v
             <View style={s.kvCell}><Label>Contact</Label><Text style={T.body}>{b.name}, {b.phone}</Text></View>
           </View>
         </Panel>
+
+        {b.away ? (
+          <Panel index={2}>
+            <SecHeader title="While you're away" icon="plane" right={<Badge text={by(AWAY_LEVELS, b.away.level)?.name || ""} tone="tert" />} />
+            <Text style={T.small}>{`Away ${fmtDate(b.away.leave)} to ${fmtDate(b.away.back)}, ${b.away.nights} nights. A photo and a note after each visit.`}</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              {b.away.addons.includes("meet") ? <Badge text={`${fmtDate(b.away.leave, false)}: key pickup`} tone="slate" /> : null}
+              {b.away.days.map((d) => <Badge key={d} text={fmtDate(d)} tone="tert" />)}
+            </View>
+            {b.away.addons.length ? <Text style={T.small}>Add-ons: {b.away.addons.map((a) => by(AWAY_ADDONS, a)?.name).join(", ")}</Text> : null}
+          </Panel>
+        ) : null}
 
         <Panel index={2}>
           <SecHeader title="Work checklist" icon="pro" right={<Badge text={done ? "Tasks completed" : "Planned tasks"} tone={done ? "ok" : "slate"} />} />
@@ -113,6 +143,17 @@ export function ReportScreen({ id, onClose, go }: { id: string; onClose: () => v
         {b.media ? (
           <Panel index={4} style={{ padding: 0, overflow: "hidden", gap: 0 }}>
             <TankView type={b.type} media={b.media} height={190} footer={<TankPill icon={b.media.kind === "video" ? "video" : "gallery"} text={mediaCaption(b.media)} />} />
+          </Panel>
+        ) : null}
+
+        {b.before || b.after ? (
+          <Panel index={4}>
+            <SecHeader title="Before and after" icon="gallery" />
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              {([["Before", b.before], ["After", b.after]] as [string, TankMedia | undefined][]).filter(([, m]) => m).map(([k, m]) => (
+                <View key={k} style={{ flex: 1, gap: 6 }}><Label>{k}</Label><Snap media={m!} size={150} /></View>
+              ))}
+            </View>
           </Panel>
         ) : null}
 
@@ -154,12 +195,13 @@ export function ReportScreen({ id, onClose, go }: { id: string; onClose: () => v
             </>
           ) : null}
           <Ledger
-            rows={[["Service", money(b.base + (b.travel || 0))], ...(b.discAmt ? [["Plan discount", money(-b.discAmt), true] as [string, string, boolean]] : []), ["HST 13%", money(b.tax)],
+            rows={[[b.away ? `Vacation care: ${b.away.days.length} visits` : "Service", money(b.base + (b.travel || 0))], ...(b.discAmt ? [[b.away ? "Longer trip saving" : "Plan discount", money(-b.discAmt), true] as [string, string, boolean]] : []), ["HST 13%", money(b.tax)],
               ...(b.bookTotal && b.status !== "cancelled" ? [["Booking charge already paid", money(-b.bookTotal), true] as [string, string, boolean]] : [])]}
             totalLabel={done ? "Paid after visit" : b.status === "cancelled" ? "Service charge" : "Due after visit"}
             totalSub={b.status === "cancelled" ? "Not charged, visit cancelled" : [b.recur !== "once" ? `${by(RECUR, b.recur)?.name} plan` : "One visit", b.bookTotal ? `${money(grandTotal(b))} in total` : ""].filter(Boolean).join(" · ")}
             total={money(b.status === "cancelled" ? 0 : dueAfter(b))}
           />
+          {b.pay && b.status !== "cancelled" ? <Text style={T.small}>Paying by {by(PAY_METHODS, b.pay)?.name}.</Text> : null}
         </Panel>
 
         {b.status === "new" || b.status === "confirmed" ? (

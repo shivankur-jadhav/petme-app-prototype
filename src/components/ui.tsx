@@ -359,3 +359,21 @@ export const st = themed(() => StyleSheet.create({
   toast: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: C.sTop, borderColor: C.primary, borderWidth: 1, borderRadius: R.md, paddingHorizontal: 14, paddingVertical: 10, maxWidth: 360, marginHorizontal: 16,
     shadowColor: C.shadow, shadowOpacity: isDark() ? 0.6 : 0.16, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 10 },
 }));
+
+/** − and + with the number between. 48pt round buttons (bigger with Larger buttons on). */
+export function Stepper({ value, min = 0, max = 99, onChange, label, unit }: { value: number; min?: number; max?: number; onChange: (n: number) => void; label: string; unit?: string }) {
+  const b = A.big ? 56 : 48;
+  const btn = (d: number, icon: string, off: boolean, what: string) => (
+    <Press disabled={off} onPress={() => { haptic.tap(); onChange(value + d); }} accessibilityLabel={`${what} ${label}`}
+      style={{ width: b, height: b, borderRadius: b / 2, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: off ? C.hair : C.line2, backgroundColor: off ? "transparent" : C.sHigh, opacity: off ? 0.45 : 1 }}>
+      <Icon name={icon} size={20} color={C.primary} width={2.2} />
+    </Press>
+  );
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+      {btn(-1, "minus", value <= min, "One fewer")}
+      <Animated.Text key={value} entering={ZoomIn.springify().damping(16)} style={{ fontFamily: F.head700, fontSize: 24, color: C.ink, minWidth: 34, textAlign: "center" }} accessibilityLiveRegion="polite">{value}{unit ? <Text style={{ fontFamily: F.body500, fontSize: 14, color: C.muted }}> {unit}</Text> : null}</Animated.Text>
+      {btn(1, "plus", value >= max, "One more")}
+    </View>
+  );
+}

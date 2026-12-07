@@ -4,19 +4,23 @@ import Animated, { FadeIn, FadeOut, ZoomIn } from "react-native-reanimated";
 import { A, C, F, R, T, themed } from "../theme";
 import { Icon } from "../components/Icon";
 import { PhotoCredits, SpeciesThumb } from "../components/SpeciesThumb";
-import { Badge, Btn, Chips, Field, Label, Panel, Press, Screen, SecHeader, Segmented, enter, haptic, layout, st } from "../components/ui";
+import { Badge, Btn, Chips, Field, Label, Panel, Press, Screen, SecHeader, Segmented, Stepper, enter, haptic, layout, st } from "../components/ui";
 import { TankPill, TankThumb, TankView, mediaCaption } from "../components/TankView";
 import { forgetMedia, latestTankMedia, pickTankMedia } from "../media";
 import { MetricGrid, TabId } from "../components/visuals";
 import { useFishViewer } from "../components/FishViewer";
 import { useStore } from "../store";
-import { dueAfter, RECUR, SAMPLE_READINGS, SERVICES, SIZES, TYPES, stockOf, withStock, addToStock, changeQty, stockChoices, WINDOWS, by, chemOf, fmtDate, iso, metricsFor, money, todayIso, forTank, fishRecord, Critter, SizeId, Tank, TankType } from "../data";
+import { askMotion, useShake } from "../shake";
+import { dueAfter, RECUR, SAMPLE_READINGS, SERVICES, SIZES, TYPES, stockOf, withStock, addToStock, changeQty, stockChoices, agoText, feedStreak, WINDOWS, by, chemOf, fmtDate, iso, metricsFor, money, todayIso, forTank, fishRecord, Critter, SizeId, Tank, TankType, ServiceId, etaMinutes, OUTAGE_STEPS } from "../data";
 
 export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void; openReport: (id: string) => void }) {
   const openFish = useFishViewer();
   // Open one of your animals: its photo, your record (age, health) and the species facts.
   const openCritter = (c: Critter) => { haptic.tap(); openFish({ name: c.name, art: c.art, wiki: c.wiki, own: tank.fishPhotos?.[c.name]?.uri, extra: [{ label: `In your tank: ${c.qty}` }], mine: fishRecord(c) }); };
-  const { tank, tanks, setTank, selectTank, addTank, removeTank, bookings, toast } = useStore();
+  const { tank, tanks, setTank, selectTank, addTank, removeTank, bookings, toast, setPreset, setHelpOpen } = useStore();
+  const bookWith = (service: ServiceId, note?: string) => { haptic.soft(); setPreset({ service, note }); go("book"); };
+  const [outage, setOutage] = useState(false);
+  const winter = [11, 0, 1, 2].includes(new Date().getMonth());
   const mine = useMemo(() => bookings.filter((b) => forTank(b, tank)), [bookings, tank.id, tank.name]);
   const switchTo = (t: Tank) => { if (t.id === tank.id) return; haptic.tap(); selectTank(t.id); setEditing(false); setVideoPanel(false); setPhotoFor(null); setQtyFor(null); setAdding(false); setFilter("all"); };
   const newTank = () => { const t = addTank(); setDraft(t); setEditing(true); setVideoPanel(false); haptic.soft(); };
@@ -28,6 +32,24 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
   const [photoFor, setPhotoFor] = useState<string | null>(null);
   const [qtyFor, setQtyFor] = useState<string | null>(null); // row whose quantity is being changed
   const [adding, setAdding] = useState(false);
+
+  // Tank play: feed (button or shake the phone) and the tank light. Feeds are kept on the tank for the streak.
+  const [feedAt, setFeedAt] = useState<number | undefined>();
+  const [night, setNight] = useState(() => { const h = new Date().getHours(); return h >= 21 || h < 6; });
+  const feed = (shook = false) => {
+    const now = Date.now(), fed = tank.fedAt || [];
+    if (feedAt && now - feedAt < 7000) return; // still sinking
+    const recent = fed.filter((t) => now - t < 3 * 3600e3).length;
+    if (!shook) askMotion();
+    setFeedAt(now); haptic.soft();
+    const all = [...fed, now].slice(-40);
+    setTank({ ...tank, fedAt: all });
+    const streak = feedStreak(all, now);
+    if (recent >= 2) toast("That's plenty for now. Small pinches once or twice a day keep the water clean.");
+    else if (recent === 1) toast("They ate not long ago. Go easy: uneaten food clouds the water.");
+    else if (streak >= 2) toast(`Fed. ${streak} days in a row.`);
+    else toast(shook ? "Shaken in. Watch them come up for it." : "Fed. Watch them come up for it.");
+  };
 
   // The customer's own livestock list. Changes save on the tank, redraw the tank and show on the technician's jobs.
   const setQty = (c: Critter, qty: number) => {
@@ -75,6 +97,8 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
   // attached when finishing a visit. Without either, the animated illustration stands in.
   const mediaFor = (t: Tank) => latestTankMedia(t.media, bookings.filter((b) => b.status === "done" && forTank(b, t)).map((b) => b.media));
   const media = useMemo(() => mediaFor(tank), [tank.media, mine]);
+  useShake(() => feed(true), !media);
+  const lastFed = (tank.fedAt || []).slice(-1)[0];
 
   const addMedia = async (source: "camera" | "library") => {
     setBusy(true);
@@ -144,6 +168,7 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
           size={tank.size}
           stock={stock}
           onFish={openCritter}
+          play={{ feedAt, night, onFeed: () => feed(), onLight: () => { haptic.tap(); setNight(!night); }, fedText: lastFed ? `Fed ${agoText(lastFed)}` : "Shake to feed" }}
           onAdd={addMedia}
           busy={busy}
           media={media}
@@ -215,7 +240,17 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
         {next ? (
           <>
             <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 10 }}>
-              {[["Service", by(SERVICES, next.service)!.name], ["When", `${fmtDate(next.date)}, ${by(WINDOWS, next.win)!.start}`], ["Reference", next.ref], ["Due after visit", money(dueAfter(next))]].map(([k, v]) => (
+              {next.enRouteAt && next.status === "confirmed" ? (
+                <Animated.View entering={FadeIn.duration(250)} style={{ width: "100%", flexDirection: "row", alignItems: "center", gap: 10, padding: 12, marginBottom: 4, borderRadius: R.lg, borderWidth: 1, borderColor: C.primary, backgroundColor: C.sel }}>
+                  <Icon name="truck" color={C.primary} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={T.h3}>Your technician is on the way</Text>
+                    <Text style={T.small}>About {etaMinutes(next)} minutes away. We'll text you when they're close.</Text>
+                  </View>
+                  <Badge text="On the way" dot pulse />
+                </Animated.View>
+              ) : null}
+              {[["Service", by(SERVICES, next.service)!.name], ["When", next.away ? `${fmtDate(next.away.leave, false)} to ${fmtDate(next.away.back, false)}, ${next.away.days.length} visits` : `${fmtDate(next.date)}, ${by(WINDOWS, next.win)!.start}`], ["Reference", next.ref], ["Due after visit", money(dueAfter(next))]].map(([k, v]) => (
                 <View key={k} style={{ width: "50%", paddingRight: 8 }}><Label>{k}</Label><Text style={T.body}>{v}</Text></View>
               ))}
             </View>
@@ -301,25 +336,43 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
         <PhotoCredits species={stock.filter((c) => !fishPhotos[c.name])} />
         <Btn label="See fish that suit this tank" kind="ghost" icon="fish" onPress={() => go("livestock")} />
       </Panel>
-    </Screen>
-  );
-}
 
-/** − and + with the number between. 48pt round buttons (bigger with Larger buttons on). */
-function Stepper({ value, min = 0, max = 99, onChange, label }: { value: number; min?: number; max?: number; onChange: (n: number) => void; label: string }) {
-  const b = A.big ? 56 : 48;
-  const btn = (d: number, icon: string, off: boolean, what: string) => (
-    <Press disabled={off} onPress={() => { haptic.tap(); onChange(value + d); }} accessibilityLabel={`${what} ${label}`}
-      style={{ width: b, height: b, borderRadius: b / 2, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: off ? C.hair : C.line2, backgroundColor: off ? "transparent" : C.sHigh, opacity: off ? 0.45 : 1 }}>
-      <Icon name={icon} size={20} color={C.primary} width={2.2} />
-    </Press>
-  );
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-      {btn(-1, "minus", value <= min, "One fewer")}
-      <Animated.Text key={value} entering={ZoomIn.springify().damping(16)} style={{ fontFamily: F.head700, fontSize: 24, color: C.ink, minWidth: 34, textAlign: "center" }} accessibilityLiveRegion="polite">{value}</Animated.Text>
-      {btn(1, "plus", value >= max, "One more")}
-    </View>
+      {/* Vacation care: feeding visits and checks while the customer is away */}
+      <Panel index={4}>
+        <SecHeader title="Going away?" icon="plane" right={<Label color={C.primary}>Vacation care</Label>} />
+        <Text style={T.body2}>We'll look after {tank.name} while you travel: measured feeding, a check on every fish and the equipment, and a photo and a note after each visit.</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {["Feeding visits", "Water checks", "Key pickup", "Photo updates"].map((t) => <Badge key={t} text={t} tone="tert" />)}
+        </View>
+        <Btn label="Plan care while I'm away" icon="plane" onPress={() => bookWith("away")} />
+      </Panel>
+
+      {/* Winter: power outages and cold snaps are the biggest risk to a tank in the GTA */}
+      {winter ? (
+        <Panel index={5}>
+          <SecHeader title="Winter care" icon="snow" right={<Badge text="Dec to Mar" tone="slate" />} />
+          <Text style={T.body2}>Ice storms and cold snaps can knock out power and heaters. Know what to do if the power goes out, and get the heater checked before the coldest weeks.</Text>
+          <Btn label={outage ? "Hide the power outage plan" : "Power outage plan"} kind="sec" icon={outage ? "close" : "bolt"} onPress={() => { haptic.tap(); setOutage(!outage); }} />
+          {outage ? (
+            <Animated.View entering={FadeIn.duration(220)} exiting={FadeOut.duration(120)} layout={layout} style={{ gap: 10 }}>
+              {OUTAGE_STEPS.map(([t, d], i) => (
+                <View key={t} style={{ flexDirection: "row", gap: 10 }}>
+                  <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: C.primaryTint }}>
+                    <Text style={{ fontFamily: F.head700, fontSize: 13, color: C.primary }}>{i + 1}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}><Text style={T.h3}>{t}</Text><Text style={T.small}>{d}</Text></View>
+                </View>
+              ))}
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                <Btn small icon="bolt" label="Book an emergency visit" onPress={() => bookWith("emergency", "Power outage: tank getting cold.")} />
+                <Btn small kind="sec" icon="phone" label="Call us 24/7" onPress={() => setHelpOpen(true)} />
+              </View>
+            </Animated.View>
+          ) : null}
+          <Btn label="Book a heater check" kind="ghost" icon="thermo" onPress={() => bookWith("clean", "Please check the heater before winter.")} />
+        </Panel>
+      ) : null}
+    </Screen>
   );
 }
 

@@ -2,7 +2,10 @@
 // Next step for a real launch: move bookings to a shared backend (e.g. Supabase) so customers and technicians see the same jobs.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Booking, EMPTY_PROFILE, Order, Profile, Tank, exampleBookings } from "./data";
+import { Booking, EMPTY_PROFILE, Order, Profile, ServiceId, Tank, exampleBookings } from "./data";
+
+/** Opens Book with a service (and a note) already chosen, e.g. "Going away?" on Tanks. Not saved. */
+export type BookPreset = { service: ServiceId; note?: string };
 import { Access, DEFAULT_ACCESS, ThemePref } from "./theme";
 
 const KEY = "petme:v1";
@@ -40,6 +43,8 @@ type Store = {
   loadExamples: () => void;
   clearExamples: () => void;
   toast: (text: string) => void;
+  preset: BookPreset | null;
+  setPreset: (p: BookPreset | null) => void;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -57,6 +62,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfileState] = useState<Profile>(EMPTY_PROFILE);
   const [profileOpen, setProfileOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [preset, setPreset] = useState<BookPreset | null>(null);
   const [themePref, setThemePref] = useState<ThemePref>("system");
   const [access, setAccessState] = useState<Access>(DEFAULT_ACCESS);
   const [toastMsg, setToast] = useState<{ id: number; text: string } | null>(null);
@@ -119,7 +125,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     setProfile: (p) => setProfileState((prev) => ({ ...prev, ...p, since: prev.since || Date.now() })),
     setProfileOpen,
-    helpOpen, setHelpOpen,
+    helpOpen, setHelpOpen, preset, setPreset,
     addBooking: (b) => setBookings((prev) => [b, ...prev]),
     patchBooking: (id, p) => setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, ...p } : b))),
     removeBooking: (id) => setBookings((prev) => prev.filter((b) => b.id !== id)),
@@ -131,7 +137,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     clearWish: () => setWish([]),
     loadExamples: () => setBookings((prev) => [...exampleBookings(), ...prev]),
     clearExamples: () => setBookings((prev) => prev.filter((b) => !b.example)),
-  }), [ready, tank, tanks, activeId, bookings, orders, wish, profile, profileOpen, helpOpen, themePref, access, toastMsg, toast]);
+  }), [ready, tank, tanks, activeId, bookings, orders, wish, profile, profileOpen, helpOpen, preset, themePref, access, toastMsg, toast]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
