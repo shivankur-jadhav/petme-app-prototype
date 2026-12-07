@@ -362,7 +362,127 @@ function Floaters({ x0, x1 }: { x0: number; x1: number }) {
   );
 }
 
+/** Stacked slate: flat slabs, each with a lit top edge and a darker face, forming a tower with a cave at its foot. */
+function SlateTower() {
+  const slabs: [number, number, number, number][] = [
+    // x, y (top), width, height
+    [10, 178, 128, 18], [20, 162, 104, 18], [14, 147, 84, 17], [44, 150, 70, 14], [26, 133, 70, 16], [38, 119, 48, 15], [48, 106, 32, 14],
+  ];
+  return (
+    <G>
+      {slabs.map(([x, y, w, h], i) => (
+        <G key={i}>
+          <Path d={`M${x + 3} ${y + h}L${x} ${y + 4}Q${x + w * 0.3} ${y - 1} ${x + w * 0.62} ${y + 1}T${x + w} ${y + 3}L${x + w - 4} ${y + h}z`} fill={["#5b6470", "#4f5865", "#646d79", "#57606c"][i % 4]} />
+          <Path d={`M${x + 1} ${y + 4}Q${x + w * 0.3} ${y - 1} ${x + w * 0.62} ${y + 1}T${x + w} ${y + 3}`} stroke="#8d96a1" strokeWidth={1.4} fill="none" strokeLinecap="round" />
+          <Path d={`M${x + 8} ${y + h * 0.6}h${w * 0.35}M${x + w * 0.55} ${y + h * 0.45}h${w * 0.25}`} stroke="#3f4752" strokeWidth={0.8} strokeLinecap="round" opacity={0.7} />
+        </G>
+      ))}
+      {/* the cave the fish can hide in */}
+      <Path d="M54 196v-10c0-8 6-13 13-13s13 5 13 13v10z" fill="#1b2129" />
+      <Path d="M57 196v-9c0-6 5-10 10-10" stroke="#2c343e" strokeWidth={1.2} fill="none" />
+    </G>
+  );
+}
+
+/** A resin castle ornament: a keep with an arched door and two side towers, battlements and a little flag. */
+function Castle({ x, y }: { x: number; y: number }) {
+  const stone = "#b3aa9c", dark = "#8a8174", line = "#6f675c";
+  const crenels = (x0: number, w: number, top: number) => Array.from({ length: Math.floor(w / 6) }).map((_, i) => <Rect key={i} x={x0 + i * 6 + 0.5} y={top - 5} width={3.6} height={5} fill={stone} />);
+  return (
+    <G transform={`translate(${x} ${y})`}>
+      {/* side towers */}
+      <Rect x={0} y={-56} width={18} height={56} fill={dark} />{crenels(0, 18, -56)}
+      <Rect x={62} y={-60} width={18} height={60} fill={dark} />{crenels(62, 18, -60)}
+      {/* keep */}
+      <Rect x={14} y={-78} width={52} height={78} fill={stone} />{crenels(14, 52, -78)}
+      {[-66, -52, -38, -24, -10].map((yy, i) => <Path key={i} d={`M${14 + (i % 2) * 6} ${yy}h${46 - (i % 2) * 6}`} stroke={line} strokeWidth={0.6} opacity={0.5} />)}
+      <Path d="M30 0v-18c0-6 4.5-10 10-10s10 4 10 10V0z" fill="#20252c" />
+      <Path d="M22 -58h6v-8c0-2-1.5-3-3-3s-3 1-3 3zM52 -58h6v-8c0-2-1.5-3-3-3s-3 1-3 3z" fill="#20252c" />
+      <Path d="M6 -34h6v-7c0-2-1.5-3-3-3s-3 1-3 3zM68 -38h6v-7c0-2-1.5-3-3-3s-3 1-3 3z" fill="#20252c" />
+      {/* flag */}
+      <Path d="M40 -83v-16" stroke={line} strokeWidth={1} />
+      <Path d="M40 -99l11 3-11 4z" fill="#f97316" />
+      {/* algae-free resin shine */}
+      <Rect x={16} y={-76} width={4} height={74} fill="#ffffff" opacity={0.12} />
+    </G>
+  );
+}
+
+/** Artificial plant: glossy plastic leaves in a bright colour on a weighted base. */
+function FakePlant({ x, y, k = 1, color, tip, h = 60 }: { x: number; y: number; k?: number; color: string; tip: string; h?: number }) {
+  const stems = [-14, -6, 0, 7, 15];
+  return (
+    <G transform={`translate(${x} ${y}) scale(${k})`}>
+      {stems.map((a, i) => {
+        const len = h * (0.7 + (i % 3) * 0.15), lean = a * 0.9;
+        return (
+          <G key={i}>
+            <Path d={`M0 0Q${lean * 0.4} ${-len * 0.5} ${lean} ${-len}`} stroke={color} strokeWidth={1.6} fill="none" />
+            {Array.from({ length: 5 }).map((_, j) => {
+              const t = (j + 1) / 6, lx = lean * t * t, ly = -len * t;
+              return <G key={j}>
+                <Ellipse cx={lx - 5} cy={ly} rx={5.5} ry={2.2} fill={j > 3 ? tip : color} transform={`rotate(-25 ${lx - 5} ${ly})`} />
+                <Ellipse cx={lx + 5} cy={ly - 2} rx={5.5} ry={2.2} fill={j > 3 ? tip : color} transform={`rotate(25 ${lx + 5} ${ly - 2})`} />
+                <Ellipse cx={lx - 5.5} cy={ly - 0.8} rx={2.6} ry={0.7} fill="#ffffff" opacity={0.35} transform={`rotate(-25 ${lx - 5} ${ly})`} />
+              </G>;
+            })}
+          </G>
+        );
+      })}
+      <Ellipse cx={0} cy={1} rx={9} ry={3} fill="#2b2f36" />
+    </G>
+  );
+}
+
+/** A non-planted freshwater tank: aquarium decor only, no live plants. */
+function decorLayers(): Layer[] {
+  return [
+    // distant rocks for depth
+    { el: <G opacity={0.3}><Path d="M150 196c6-30 22-44 40-42 14-14 40-12 50 4 16-2 30 10 32 38zM290 196c4-20 18-30 32-28 12-10 30-8 38 6 12 0 22 8 24 22z" fill="#1f3b4d" /></G> },
+    // tall artificial plant at the back right
+    { sway: { x: 356, y: 200, deg: 2.5, dur: 4600, bend: true }, el: <FakePlant x={356} y={200} k={1.25} h={86} color="#22c55e" tip="#a3e635" /> },
+    { el: <Castle x={160} y={196} /> },
+    { el: <SlateTower /> },
+    // smaller plastic plants in front, each on its own rhythm
+    { sway: { x: 140, y: 201, deg: 3, dur: 3800, bend: true, delay: 500 }, el: <FakePlant x={140} y={201} k={0.75} h={52} color="#d946ef" tip="#f0abfc" /> },
+    { sway: { x: 262, y: 202, deg: 3, dur: 4200, bend: true, delay: 1200 }, el: <FakePlant x={262} y={202} k={0.65} h={50} color="#ef4444" tip="#fca5a5" /> },
+    // gravel and the air stone the bubble curtain rises from
+    { el: (
+      <G>
+        <Path d="M0 190c50-4 100 2 150-1s100-5 150 0 70 3 100 0V210H0z" fill="#5c5348" />
+        {Array.from({ length: 46 }).map((_, i) => {
+          const x = (i * 400) / 46 + rnd(i, 61) * 7, y = 194 + rnd(i, 62) * 10, r = 2 + rnd(i, 63) * 2.4;
+          const c = ["#a8a29e", "#d6d3d1", "#78716c", "#e7e5e4", "#8f877d", "#c4b5a5"][i % 6];
+          return <G key={i}><Ellipse cx={x} cy={y} rx={r} ry={r * 0.7} fill={c} /><Ellipse cx={x - r * 0.25} cy={y - r * 0.25} rx={r * 0.4} ry={r * 0.2} fill="#ffffff" opacity={0.18} /></G>;
+        })}
+        <Rect x={293} y={194} width={16} height={6} rx={2} fill="#3f4650" />
+        <Rect x={293} y={194} width={16} height={2} rx={1} fill="#6b7480" />
+        <Heater />
+      </G>
+    ) },
+  ];
+}
+
+/** The air stone's bubble curtain: a few bubbles rising and wobbling, all on one looping value. */
+function BubbleCurtain({ x, y0, y1, sc }: { x: number; y0: number; y1: number; sc: number }) {
+  const t = useSharedValue(0);
+  useEffect(() => { t.value = withRepeat(withTiming(1, { duration: 3200, easing: Easing.linear }), -1, false); }, []);
+  return <>{Array.from({ length: 8 }).map((_, i) => <CurtainBubble key={i} i={i} t={t} x={x} y0={y0} y1={y1} sc={sc} />)}</>;
+}
+function CurtainBubble({ i, t, x, y0, y1, sc }: { i: number; t: { value: number }; x: number; y0: number; y1: number; sc: number }) {
+  const r = (1.6 + (i % 3) * 0.7) * sc;
+  const a = useAnimatedStyle(() => {
+    const p = (t.value + i / 8) % 1;
+    return {
+      opacity: p > 0.9 ? (1 - p) * 10 * 0.8 : 0.8,
+      transform: [{ translateX: Math.sin(p * 14 + i) * 3 * sc + ((i % 3) - 1) * 2 * sc }, { translateY: y0 - (y0 - y1) * p }, { scale: 0.7 + p * 0.6 }] as Transform,
+    };
+  });
+  return <Animated.View pointerEvents="none" style={[{ position: "absolute", left: x - r, top: -r, width: r * 2, height: r * 2, borderRadius: r, borderWidth: 1, borderColor: "rgba(226,240,255,0.75)", backgroundColor: "rgba(226,240,255,0.15)" }, a]} />;
+}
+
 function freshLayers(planted: boolean): Layer[] {
+  if (!planted) return decorLayers();
   return [
     // soft, out-of-focus plants at the back for depth
     { el: <G opacity={0.28}>
@@ -493,6 +613,7 @@ export function TankScene({ type, size = "m", stock, height = 210, onFish }: { t
         <Rect x={0} y={0} width={VW} height={height} fill={`url(#water-${look})`} />
       </Svg>
       {w ? layers.map((l, i) => <SceneLayer key={look + i} layer={l} w={w} h={height} sc={sc} offX={offX} offY={offY} />) : null}
+      {w && look === "fresh" ? <BubbleCurtain x={px(301)} y0={py(192)} y1={py(12)} sc={sc} /> : null}
       {w ? placed.map(({ art, p, key, c }) => p.mode === "swim" ? (
         <Swimmer key={key} art={art} label={`${c.name}, tap for details`} onPress={onFish ? () => onFish(c) : undefined} x0={px(p.x0)} x1={px(p.x1)} y={py(p.y)} size={p.size * k} dur={p.dur} delay={p.delay} bob={p.bob} meander={(p.meander || 0) * sc} />
       ) : (
