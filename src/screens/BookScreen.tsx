@@ -339,7 +339,7 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
             totalSub="Charged when you book"
             total={money(q.bookTotal)}
           />
-          <Text style={[T.small, { marginTop: -2 }]}>The {money(q.bookTotal)} reserves your visit and a technician's time for you, and it is applied in full to your service charge, so your total stays the same. If your plans change, let us know more than 24 hours before your visit and we will refund it in full. For changes within 24 hours, it covers the time we set aside for you.</Text>
+          <Text style={[T.small, { marginTop: -2 }]}>This holds your visit and comes off your service charge, so you don't pay extra. Cancel more than 24 hours ahead for a full refund.</Text>
           <View style={{ height: 6 }} />
           <Ledger
             rows={[
