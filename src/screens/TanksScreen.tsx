@@ -10,7 +10,7 @@ import { forgetMedia, latestTankMedia, pickTankMedia } from "../media";
 import { MetricGrid, TabId } from "../components/visuals";
 import { useFishViewer } from "../components/FishViewer";
 import { useStore } from "../store";
-import { askMotion, useShake } from "../shake";
+import { askMotion, canShake, useShake } from "../shake";
 import { dueAfter, RECUR, SAMPLE_READINGS, SERVICES, SIZES, TYPES, stockOf, withStock, addToStock, changeQty, stockChoices, agoText, feedStreak, WINDOWS, by, chemOf, fmtDate, iso, metricsFor, money, todayIso, forTank, fishRecord, Critter, SizeId, Tank, TankType, ServiceId, etaMinutes, OUTAGE_STEPS } from "../data";
 
 export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void; openReport: (id: string) => void }) {
@@ -40,7 +40,6 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
     const now = Date.now(), fed = tank.fedAt || [];
     if (feedAt && now - feedAt < 7000) return; // still sinking
     const recent = fed.filter((t) => now - t < 3 * 3600e3).length;
-    if (!shook) askMotion();
     setFeedAt(now); haptic.soft();
     const all = [...fed, now].slice(-40);
     setTank({ ...tank, fedAt: all });
@@ -168,7 +167,7 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
           size={tank.size}
           stock={stock}
           onFish={openCritter}
-          play={{ feedAt, night, onFeed: () => feed(), onLight: () => { haptic.tap(); setNight(!night); }, fedText: lastFed ? `Fed ${agoText(lastFed)}` : "Shake to feed" }}
+          play={{ feedAt, night, onFeed: () => { askMotion(); feed(); }, onLight: () => { haptic.tap(); setNight(!night); }, fedText: lastFed ? `Fed ${agoText(lastFed)}` : canShake() ? "Or shake your phone" : undefined }}
           onAdd={addMedia}
           busy={busy}
           media={media}
