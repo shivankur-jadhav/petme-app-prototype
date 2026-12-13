@@ -167,13 +167,33 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
           size={tank.size}
           stock={stock}
           onFish={openCritter}
-          play={{ feedAt, night, onFeed: () => { askMotion(); feed(); }, onLight: () => { haptic.tap(); setNight(!night); }, fedText: lastFed ? `Fed ${agoText(lastFed)}` : canShake() ? "Or shake your phone" : undefined }}
+          play={{ feedAt, night }}
           onAdd={addMedia}
           busy={busy}
           media={media}
           tags={<><Badge text="My tank" />{tank.sample ? <Badge text="Sample profile" tone="slate" dashed /> : null}</>}
           footer={media ? <TankPill icon={media.kind === "video" ? "video" : "gallery"} text={mediaCaption(media)} /> : null}
         />
+        {!media ? (
+          // Feed, light and shake-to-feed live under the tank so nothing covers the fish.
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingTop: 12 }}>
+            <Press onPress={() => { askMotion(); feed(); }} accessibilityRole="button" accessibilityLabel="Feed the fish"
+              style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: A.big ? 48 : 40, paddingHorizontal: 14, borderRadius: 999, backgroundColor: C.primary }}>
+              <Icon name="food" size={16} color={C.onPrimary} width={2.2} />
+              <Text style={{ fontFamily: F.body600, fontSize: A.big ? 16 : 14, color: C.onPrimary }}>Feed</Text>
+            </Press>
+            <Press onPress={() => { haptic.tap(); setNight(!night); }} accessibilityRole="switch" accessibilityState={{ checked: !night }} accessibilityLabel={night ? "Turn the tank light on" : "Turn the tank light off"}
+              style={{ width: A.big ? 48 : 40, height: A.big ? 48 : 40, borderRadius: 999, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: C.line2, backgroundColor: night ? C.sHigh : C.glass }}>
+              <Icon name={night ? "moon" : "sun"} size={17} color={C.primary} width={2} />
+            </Press>
+            <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6, justifyContent: "flex-end" }}>
+              {canShake() ? <Icon name="phone" size={14} color={C.muted} /> : null}
+              <Text style={[T.small, { flexShrink: 1, textAlign: "right" }]} numberOfLines={2}>
+                {lastFed ? `Fed ${agoText(lastFed)}` : ""}{lastFed && canShake() ? " · " : ""}{canShake() ? "Shake your phone to feed" : lastFed ? "" : "Tap Feed and watch them eat"}
+              </Text>
+            </View>
+          </View>
+        ) : null}
         <View style={{ padding: 16, gap: 4 }}>
           <Text style={[T.h1, { fontSize: 24 }]}>{tank.name}</Text>
           <Text style={T.small}>{type.name} · {size.name} gal</Text>

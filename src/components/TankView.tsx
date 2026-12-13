@@ -178,7 +178,7 @@ function DriftPhoto({ uri, height }: { uri: string; height: number }) {
  * their livestock swimming), the water life on top, and a small "Film your tank" pill in the
  * top-right corner (open water, so it never covers the animals resting on the bottom).
  */
-/** Play controls on the drawn tank (bottom left, over the gravel): feed, lights, and when it was last fed. */
+/** Feeding and the tank light for the drawn tank (the buttons sit below the tank, on the Tanks screen). */
 export type TankPlay = { feedAt?: number; night?: boolean; onFeed?: () => void; onLight?: () => void; fedText?: string };
 
 function DrawnTank({ type, size, stock, height, onAdd, busy, onFish, play }: { type: TankType; size?: SizeId; stock?: Critter[]; height: number; onAdd?: (source: "camera" | "library") => void; busy?: boolean; onFish?: (c: Critter) => void; play?: TankPlay }) {
@@ -186,18 +186,6 @@ function DrawnTank({ type, size, stock, height, onAdd, busy, onFish, play }: { t
     <View style={{ height }}>
       <TankScene type={type} size={size} stock={stock} height={height} onFish={onFish} feedAt={play?.feedAt} night={play?.night} />
       <WaterLife height={height} />
-      {play?.onFeed ? (
-        <View pointerEvents="box-none" style={s.play}>
-          <Press onPress={play.onFeed} accessibilityRole="button" accessibilityLabel="Feed the fish" style={s.playBtn}>
-            <Icon name="food" size={15} color={TANK.pillText} width={2} />
-            <Text style={s.pillText}>Feed</Text>
-          </Press>
-          <Press onPress={play.onLight} accessibilityRole="switch" accessibilityState={{ checked: !play.night }} accessibilityLabel={play.night ? "Turn the tank light on" : "Turn the tank light off"} style={s.playBtn}>
-            <Icon name={play.night ? "moon" : "sun"} size={15} color={TANK.pillText} width={2} />
-          </Press>
-          {play.fedText ? <Text style={s.fedText} numberOfLines={1}>{play.fedText}</Text> : null}
-        </View>
-      ) : null}
       {onAdd ? (
         <Press onPress={() => onAdd("camera")} disabled={busy} accessibilityRole="button" accessibilityLabel="Record a video of your tank" style={s.filmPill}>
           <Icon name="camera" size={15} color={TANK.filmText} width={2} />
@@ -261,7 +249,4 @@ const s = StyleSheet.create({
   tagsLeft: { justifyContent: "flex-start", right: 150 },
   filmPill: { position: "absolute", top: 8, right: 10, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: TANK.film, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
   filmText: { fontFamily: F.body600, fontSize: 13, color: TANK.filmText },
-  play: { position: "absolute", left: 8, bottom: 6, right: 8, flexDirection: "row", alignItems: "center", gap: 6 },
-  playBtn: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 32, paddingHorizontal: 10, borderRadius: 999, backgroundColor: TANK.pill },
-  fedText: { fontFamily: F.body500, fontSize: 11, color: TANK.pillText, opacity: 0.85, flexShrink: 1, backgroundColor: TANK.pill, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4, overflow: "hidden" },
 });
