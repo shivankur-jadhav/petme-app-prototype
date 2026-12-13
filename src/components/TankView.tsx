@@ -185,7 +185,7 @@ export type TankPlay = { feedAt?: number; night?: boolean; onFeed?: () => void; 
 /** Playful icons for the tank buttons (fixed colours: the tank is always dark). */
 function FoodJar() {
   return (
-    <Svg width={18} height={18} viewBox="0 0 24 24">
+    <Svg width={13} height={13} viewBox="0 0 24 24">
       <Rect x={6} y={8} width={11} height={13} rx={3} fill="#7DD3FC" opacity={0.35} stroke="#BAE6FD" strokeWidth={1.4} />
       <Rect x={5} y={4.5} width={13} height={4} rx={1.5} fill="#F472B6" />
       <Circle cx={9.5} cy={14} r={1.6} fill="#FB923C" />
@@ -198,7 +198,7 @@ function FoodJar() {
 }
 function HappySun() {
   return (
-    <Svg width={18} height={18} viewBox="0 0 24 24">
+    <Svg width={13} height={13} viewBox="0 0 24 24">
       <Path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="#FDE047" strokeWidth={1.8} strokeLinecap="round" />
       <Circle cx={12} cy={12} r={5.6} fill="#FACC15" />
       <Circle cx={10} cy={11.2} r={0.8} fill="#78350F" />
@@ -209,7 +209,7 @@ function HappySun() {
 }
 function MoonStars() {
   return (
-    <Svg width={18} height={18} viewBox="0 0 24 24">
+    <Svg width={13} height={13} viewBox="0 0 24 24">
       <Path d="M17 15.5A7 7 0 1 1 9.5 6a5.5 5.5 0 0 0 7.5 9.5z" fill="#C4B5FD" />
       <Path d="M18.5 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" fill="#FDE68A" />
       <Circle cx={20.5} cy={10} r={0.9} fill="#FDE68A" />
@@ -233,12 +233,12 @@ function DrawnTank({ type, size, stock, height, onAdd, busy, onFish, play }: { t
         // "playful" (colourful food jar, smiling sun, moon with stars) and "classic" (plain line icons).
         <View pointerEvents="box-none" style={s.play}>
           <Press onPress={play.onFeed} accessibilityRole="button" accessibilityLabel="Feed the fish" style={[s.playBtn, play.look === "playful" && s.playBtnFun]}>
-            {play.look === "playful" ? <FoodJar /> : <Icon name="food" size={15} color={TANK.pillText} width={2} />}
-            <Text style={s.pillText}>Feed</Text>
+            {play.look === "playful" ? <FoodJar /> : <Icon name="food" size={12} color={TANK.pillText} width={2} />}
+            <Text style={s.playText}>Feed</Text>
           </Press>
           <Press onPress={play.onLight} accessibilityRole="switch" accessibilityState={{ checked: !play.night }} accessibilityLabel={play.night ? "Turn the tank light on" : "Turn the tank light off"} style={[s.playBtn, play.look === "playful" && s.playBtnFun]}>
-            {play.look === "playful" ? (play.night ? <MoonStars /> : <HappySun />) : <Icon name={play.night ? "moon" : "sun"} size={15} color={TANK.pillText} width={2} />}
-            {play.look === "playful" ? <Text style={s.pillText}>{play.night ? "Night" : "Day"}</Text> : null}
+            {play.look === "playful" ? (play.night ? <MoonStars /> : <HappySun />) : <Icon name={play.night ? "moon" : "sun"} size={12} color={TANK.pillText} width={2} />}
+            {play.look === "playful" ? <Text style={s.playText}>{play.night ? "Night" : "Day"}</Text> : null}
           </Press>
         </View>
       ) : null}
@@ -299,7 +299,8 @@ const s = StyleSheet.create({
   tagsLeft: { justifyContent: "flex-start", right: 150 },
   filmPill: { position: "absolute", top: 8, right: 10, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: TANK.film, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
   filmText: { fontFamily: F.body600, fontSize: 13, color: TANK.filmText },
-  play: { position: "absolute", top: 50, right: 10, flexDirection: "row", gap: 6 },
-  playBtn: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 32, paddingHorizontal: 11, borderRadius: 999, backgroundColor: TANK.pill },
+  play: { position: "absolute", top: 46, right: 10, flexDirection: "row", gap: 5 },
+  playBtn: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 24, paddingHorizontal: 8, borderRadius: 999, backgroundColor: TANK.pill },
+  playText: { fontFamily: F.body500, fontSize: 10.5, color: TANK.pillText },
   playBtnFun: { backgroundColor: TANK.frost, borderWidth: 1, borderColor: TANK.edge },
 });
