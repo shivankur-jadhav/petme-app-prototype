@@ -20,7 +20,7 @@ export default function ProfileScreen({ onClose, go }: { onClose: () => void; go
   const [d, setD] = useState<Profile>(profile);
   const [err, setErr] = useState("");
   const set = (p: Partial<Profile>) => { setD((prev) => ({ ...prev, ...p })); setErr(""); };
-  const dirty = (Object.keys(d) as (keyof Profile)[]).some((k) => k !== "since" && k !== "plan" && k !== "pay" && k !== "account" && d[k] !== profile[k]);
+  const dirty = (Object.keys(d) as (keyof Profile)[]).some((k) => k !== "since" && k !== "plan" && k !== "pay" && k !== "account" && k !== "tankButtons" && d[k] !== profile[k]);
   // Care plan and referral save right away (not with the Save button).
   const setPlan = (plan: CarePlan | undefined, msg: string) => { setProfile({ plan }); setD((x) => ({ ...x, plan })); haptic.success(); toast(msg); };
   const plan = profile.plan;
@@ -240,6 +240,9 @@ export default function ProfileScreen({ onClose, go }: { onClose: () => void; go
           <Panel index={5}>
             <SecHeader title="Appearance" icon="sun" right={<Label>Saved right away</Label>} />
             <Segmented<ThemePref> items={[{ id: "system", label: "System", sub: "Match phone" }, { id: "light", label: "Light" }, { id: "dark", label: "Dark" }]} value={themePref} onChange={setThemePref} />
+            <Label>Tank buttons</Label>
+            <Segmented<"playful" | "classic"> items={[{ id: "playful", label: "Playful", sub: "Colourful" }, { id: "classic", label: "Classic", sub: "Simple lines" }]} value={profile.tankButtons || "playful"}
+              onChange={(v) => { setProfile({ tankButtons: v }); setD((x) => ({ ...x, tankButtons: v })); }} />
           </Panel>
 
           <Panel index={6}>

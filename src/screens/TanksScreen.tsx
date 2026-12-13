@@ -17,7 +17,7 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
   const openFish = useFishViewer();
   // Open one of your animals: its photo, your record (age, health) and the species facts.
   const openCritter = (c: Critter) => { haptic.tap(); openFish({ name: c.name, art: c.art, wiki: c.wiki, own: tank.fishPhotos?.[c.name]?.uri, extra: [{ label: `In your tank: ${c.qty}` }], mine: fishRecord(c) }); };
-  const { tank, tanks, setTank, selectTank, addTank, removeTank, bookings, toast, setPreset, setHelpOpen } = useStore();
+  const { tank, tanks, setTank, selectTank, addTank, removeTank, bookings, toast, setPreset, setHelpOpen, profile } = useStore();
   const bookWith = (service: ServiceId, note?: string) => { haptic.soft(); setPreset({ service, note }); go("book"); };
   const [outage, setOutage] = useState(false);
   const winter = [11, 0, 1, 2].includes(new Date().getMonth());
@@ -166,7 +166,7 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
           size={tank.size}
           stock={stock}
           onFish={openCritter}
-          play={{ feedAt, night, onFeed: () => { askMotion(); feed(); }, onLight: () => { haptic.tap(); setNight(!night); } }}
+          play={{ feedAt, night, look: profile.tankButtons || "playful", onFeed: () => { askMotion(); feed(); }, onLight: () => { haptic.tap(); setNight(!night); } }}
           onAdd={addMedia}
           busy={busy}
           media={media}

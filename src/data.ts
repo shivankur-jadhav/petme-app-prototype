@@ -31,7 +31,8 @@ export type Profile = {
   pay: PayId; // preferred way to pay
   plan?: CarePlan; // care plan, if chosen
   referral?: string; // this customer's referral code
-  account?: "guest" | "phone"; // how they chose to use the app (saved on this phone until the backend exists)
+  account?: "guest" | "phone";
+  tankButtons?: "playful" | "classic"; // look of the Feed / light buttons on the tank // how they chose to use the app (saved on this phone until the backend exists)
 };
 export type HomeType = "house" | "condo" | "town";
 export const HOME_TYPES: { id: HomeType; name: string }[] = [{ id: "house", name: "House" }, { id: "condo", name: "Condo or apartment" }, { id: "town", name: "Townhouse" }];
