@@ -34,7 +34,7 @@ const TANK = {
   shadeFade: "rgba(6,20,38,0)",
   pill: "rgba(6,20,38,0.72)",
   pillText: "#E2F2FF",
-  frost: "rgba(6,20,38,0.38)",
+  frost: "rgba(6,20,38,0.78)",
   pillSub: "rgba(226,242,255,0.75)",
   water: ["#0f3a5c", "#0a2a45", "#071d33"] as const,
   sweep: "rgba(224,242,254,0.13)",
@@ -229,7 +229,7 @@ function DrawnTank({ type, size, stock, height, onAdd, busy, onFish, play }: { t
         </Press>
       ) : null}
       {play?.onFeed ? (
-        // Feed and light pills, right under "Film your tank". Two looks to compare (Profile → Appearance → Tank buttons):
+        // Small feed and light pills at the bottom left of the tank. Two looks to compare (Profile → Appearance → Tank buttons):
         // "playful" (colourful food jar, smiling sun, moon with stars) and "classic" (plain line icons).
         <View pointerEvents="box-none" style={s.play}>
           <Press onPress={play.onFeed} accessibilityRole="button" accessibilityLabel="Feed the fish" style={[s.playBtn, play.look === "playful" && s.playBtnFun]}>
@@ -299,7 +299,7 @@ const s = StyleSheet.create({
   tagsLeft: { justifyContent: "flex-start", right: 150 },
   filmPill: { position: "absolute", top: 8, right: 10, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: TANK.film, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
   filmText: { fontFamily: F.body600, fontSize: 13, color: TANK.filmText },
-  play: { position: "absolute", top: 46, right: 10, flexDirection: "row", gap: 5 },
+  play: { position: "absolute", bottom: 8, left: 10, flexDirection: "row", gap: 5 },
   playBtn: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 24, paddingHorizontal: 8, borderRadius: 999, backgroundColor: TANK.pill },
   playText: { fontFamily: F.body500, fontSize: 10.5, color: TANK.pillText },
   playBtnFun: { backgroundColor: TANK.frost, borderWidth: 1, borderColor: TANK.edge },
