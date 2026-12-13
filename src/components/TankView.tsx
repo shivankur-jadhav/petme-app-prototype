@@ -34,6 +34,7 @@ const TANK = {
   shadeFade: "rgba(6,20,38,0)",
   pill: "rgba(6,20,38,0.72)",
   pillText: "#E2F2FF",
+  frost: "rgba(6,20,38,0.38)",
   pillSub: "rgba(226,242,255,0.75)",
   water: ["#0f3a5c", "#0a2a45", "#071d33"] as const,
   sweep: "rgba(224,242,254,0.13)",
@@ -179,7 +180,7 @@ function DriftPhoto({ uri, height }: { uri: string; height: number }) {
  * top-right corner (open water, so it never covers the animals resting on the bottom).
  */
 /** Feeding and the tank light for the drawn tank (the buttons sit below the tank, on the Tanks screen). */
-export type TankPlay = { feedAt?: number; night?: boolean; onFeed?: () => void; onLight?: () => void; fedText?: string };
+export type TankPlay = { feedAt?: number; night?: boolean; onFeed?: () => void; onLight?: () => void };
 
 function DrawnTank({ type, size, stock, height, onAdd, busy, onFish, play }: { type: TankType; size?: SizeId; stock?: Critter[]; height: number; onAdd?: (source: "camera" | "library") => void; busy?: boolean; onFish?: (c: Critter) => void; play?: TankPlay }) {
   return (
@@ -191,6 +192,17 @@ function DrawnTank({ type, size, stock, height, onAdd, busy, onFish, play }: { t
           <Icon name="camera" size={15} color={TANK.filmText} width={2} />
           <Text style={s.filmText}>Film your tank</Text>
         </Press>
+      ) : null}
+      {play?.onFeed ? (
+        // Two small frosted buttons tucked under "Film your tank", in the open water near the surface.
+        <View pointerEvents="box-none" style={s.play}>
+          <Press onPress={play.onFeed} accessibilityRole="button" accessibilityLabel="Feed the fish" style={s.playBtn}>
+            <Icon name="food" size={14} color={TANK.pillText} width={2} />
+          </Press>
+          <Press onPress={play.onLight} accessibilityRole="switch" accessibilityState={{ checked: !play.night }} accessibilityLabel={play.night ? "Turn the tank light on" : "Turn the tank light off"} style={s.playBtn}>
+            <Icon name={play.night ? "moon" : "sun"} size={14} color={TANK.pillText} width={2} />
+          </Press>
+        </View>
       ) : null}
     </View>
   );
@@ -249,4 +261,6 @@ const s = StyleSheet.create({
   tagsLeft: { justifyContent: "flex-start", right: 150 },
   filmPill: { position: "absolute", top: 8, right: 10, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: TANK.film, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
   filmText: { fontFamily: F.body600, fontSize: 13, color: TANK.filmText },
+  play: { position: "absolute", top: 52, right: 10, flexDirection: "row", gap: 8 },
+  playBtn: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: TANK.frost, borderWidth: 1, borderColor: TANK.edge },
 });

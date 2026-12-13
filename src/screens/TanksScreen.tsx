@@ -47,7 +47,7 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
     if (recent >= 2) toast("That's plenty for now. Small pinches once or twice a day keep the water clean.");
     else if (recent === 1) toast("They ate not long ago. Go easy: uneaten food clouds the water.");
     else if (streak >= 2) toast(`Fed. ${streak} days in a row.`);
-    else toast(shook ? "Shaken in. Watch them come up for it." : "Fed. Watch them come up for it.");
+    else toast(shook ? "Shaken in. Watch them come up for it." : fed.length === 0 && canShake() ? "Fed. Next time you can just shake your phone." : "Fed. Watch them come up for it.");
   };
 
   // The customer's own livestock list. Changes save on the tank, redraw the tank and show on the technician's jobs.
@@ -97,7 +97,6 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
   const mediaFor = (t: Tank) => latestTankMedia(t.media, bookings.filter((b) => b.status === "done" && forTank(b, t)).map((b) => b.media));
   const media = useMemo(() => mediaFor(tank), [tank.media, mine]);
   useShake(() => feed(true), !media);
-  const lastFed = (tank.fedAt || []).slice(-1)[0];
 
   const addMedia = async (source: "camera" | "library") => {
     setBusy(true);
@@ -167,33 +166,13 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
           size={tank.size}
           stock={stock}
           onFish={openCritter}
-          play={{ feedAt, night }}
+          play={{ feedAt, night, onFeed: () => { askMotion(); feed(); }, onLight: () => { haptic.tap(); setNight(!night); } }}
           onAdd={addMedia}
           busy={busy}
           media={media}
           tags={<><Badge text="My tank" />{tank.sample ? <Badge text="Sample profile" tone="slate" dashed /> : null}</>}
           footer={media ? <TankPill icon={media.kind === "video" ? "video" : "gallery"} text={mediaCaption(media)} /> : null}
         />
-        {!media ? (
-          // Feed, light and shake-to-feed live under the tank so nothing covers the fish.
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingTop: 12 }}>
-            <Press onPress={() => { askMotion(); feed(); }} accessibilityRole="button" accessibilityLabel="Feed the fish"
-              style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: A.big ? 48 : 40, paddingHorizontal: 14, borderRadius: 999, backgroundColor: C.primary }}>
-              <Icon name="food" size={16} color={C.onPrimary} width={2.2} />
-              <Text style={{ fontFamily: F.body600, fontSize: A.big ? 16 : 14, color: C.onPrimary }}>Feed</Text>
-            </Press>
-            <Press onPress={() => { haptic.tap(); setNight(!night); }} accessibilityRole="switch" accessibilityState={{ checked: !night }} accessibilityLabel={night ? "Turn the tank light on" : "Turn the tank light off"}
-              style={{ width: A.big ? 48 : 40, height: A.big ? 48 : 40, borderRadius: 999, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: C.line2, backgroundColor: night ? C.sHigh : C.glass }}>
-              <Icon name={night ? "moon" : "sun"} size={17} color={C.primary} width={2} />
-            </Press>
-            <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6, justifyContent: "flex-end" }}>
-              {canShake() ? <Icon name="phone" size={14} color={C.muted} /> : null}
-              <Text style={[T.small, { flexShrink: 1, textAlign: "right" }]} numberOfLines={2}>
-                {lastFed ? `Fed ${agoText(lastFed)}` : ""}{lastFed && canShake() ? " · " : ""}{canShake() ? "Shake your phone to feed" : lastFed ? "" : "Tap Feed and watch them eat"}
-              </Text>
-            </View>
-          </View>
-        ) : null}
         <View style={{ padding: 16, gap: 4 }}>
           <Text style={[T.h1, { fontSize: 24 }]}>{tank.name}</Text>
           <Text style={T.small}>{type.name} · {size.name} gal</Text>
@@ -278,7 +257,7 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
         ) : (
           <>
             <Text style={T.body2}>No visit booked. Regular maintenance keeps water stable and costs less per visit.</Text>
-            <Btn label="Book a service" icon="cal" onPress={() => go("book")} />
+            <Btn label="Book a service" kind="soft" icon="cal" onPress={() => go("book")} />
           </>
         )}
       </Panel>
@@ -363,7 +342,7 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {["Feeding visits", "Water checks", "Key pickup", "Photo updates"].map((t) => <Badge key={t} text={t} tone="tert" />)}
         </View>
-        <Btn label="Plan care while I'm away" icon="plane" onPress={() => bookWith("away")} />
+        <Btn label="Plan care while I'm away" kind="soft" icon="plane" onPress={() => bookWith("away")} />
       </Panel>
 
       {/* Winter: power outages and cold snaps are the biggest risk to a tank in the GTA */}
@@ -383,7 +362,7 @@ export default function TanksScreen({ go, openReport }: { go: (t: TabId) => void
                 </View>
               ))}
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                <Btn small icon="bolt" label="Book an emergency visit" onPress={() => bookWith("emergency", "Power outage: tank getting cold.")} />
+                <Btn small kind="soft" icon="bolt" label="Book an emergency visit" onPress={() => bookWith("emergency", "Power outage: tank getting cold.")} />
                 <Btn small kind="sec" icon="phone" label="Call us 24/7" onPress={() => setHelpOpen(true)} />
               </View>
             </Animated.View>

@@ -14,7 +14,16 @@ import {
 } from "../data";
 
 export default function BookScreen({ showSheet, closeSheet, openReport }: { showSheet: (n: React.ReactNode) => void; closeSheet: () => void; openReport: (id: string) => void }) {
-  const { tank, tanks, selectTank, wish, clearWish, addBooking, profile, setProfile, setProfileOpen, preset, setPreset } = useStore();
+  const { tank, tanks, selectTank, addTank, patchTank, toast, wish, clearWish, addBooking, profile, setProfile, setProfileOpen, preset, setPreset } = useStore();
+  // Add another tank right here (name, water and size); it becomes the tank for this visit.
+  const [newTank, setNewTank] = useState<{ name: string; type: TankType; size: SizeId } | null>(null);
+  const saveNewTank = () => {
+    if (!newTank) return;
+    const t = addTank();
+    const name = newTank.name.trim() || `Tank ${tanks.length + 1}`;
+    patchTank(t.id, (x) => ({ ...x, name, type: newTank.type, size: newTank.size, stockChem: newTank.type === "salt" ? "salt" : "fresh" }));
+    setNewTank(null); haptic.success(); toast(`${name} added. Booking for it now.`);
+  };
   const hasProfile = !!(profile.name.trim() && profile.phone.trim() && profile.street.trim());
   // "Going away?" and the winter card open Book with a service (and a note) already chosen.
   const [service, setService] = useState<ServiceId>(preset?.service || "clean");
@@ -36,6 +45,7 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
+  const [email, setEmail] = useState("");
   const det = useProfile ? { name: profile.name, phone: profile.phone, address: addressLine(profile) } : { name, phone, address };
   const toggleProfile = (on: boolean) => { setUseProfile(on); setErr(""); if (on) setCity(profile.city); };
   // The profile address belongs to the profile's city, so picking another city switches to typed details.
@@ -78,7 +88,7 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
     if (pay !== profile.pay) setProfile({ pay });
     // First booking fills in any blank profile details, so the next booking is quicker.
     if (!hasProfile) {
-      setProfile({ name: profile.name || det.name.trim(), phone: profile.phone || det.phone.trim(), street: profile.street || det.address.trim(), city: profile.street ? profile.city : city });
+      setProfile({ name: profile.name || det.name.trim(), phone: profile.phone || det.phone.trim(), email: profile.email || email.trim(), street: profile.street || det.address.trim(), city: profile.street ? profile.city : city });
     }
     addBooking(b); clearWish(); haptic.success();
     setDate(""); setNotes(""); setAway(false);
@@ -106,9 +116,15 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
         <Title eyebrow="Book service" title="Schedule a tank visit" sub="Toronto and the GTA. Starter prices for this prototype, in CAD." />
 
         <Panel index={1}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
             <Label>Tank for this visit</Label>
-            <Badge text={tank.sample ? "Sample profile" : "Saved"} tone={tank.sample ? "slate" : "cyan"} dashed={tank.sample} />
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <Badge text={tank.sample ? "Sample profile" : "Saved"} tone={tank.sample ? "slate" : "cyan"} dashed={tank.sample} />
+              <Press onPress={() => { haptic.tap(); setNewTank(newTank ? null : { name: "", type: "fresh", size: "m" }); }} accessibilityLabel={newTank ? "Close adding a tank" : "Add a tank"} style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 4 }}>
+                <Icon name={newTank ? "close" : "plus"} size={16} color={C.primary} width={2} />
+                <Text style={{ fontFamily: F.body600, fontSize: 14, color: C.primary }}>{newTank ? "Close" : "Add tank"}</Text>
+              </Press>
+            </View>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
             <TankThumb media={tank.media} size={48} fallback={<View style={{ width: 48, height: 48, backgroundColor: C.sHigh, alignItems: "center", justifyContent: "center" }}><Icon name="tank" color={C.tertiary} /></View>} />
@@ -118,7 +134,19 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
             </View>
           </View>
           {tanks.length > 1 ? <Chips items={tanks.map((t) => ({ id: t.id, label: t.name }))} value={tank.id} onChange={(id) => selectTank(id)} /> : null}
-          <Text style={T.small}>To change the water type or size, edit the tank on the Tanks tab.</Text>
+          {newTank ? (
+            <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(120)} layout={layout} style={{ gap: 10, paddingTop: 4, borderTopWidth: 1, borderTopColor: C.hair }}>
+              <Label color={C.primary}>New tank</Label>
+              <Field label="Tank name" value={newTank.name} onChangeText={(v) => setNewTank({ ...newTank, name: v })} placeholder={`Tank ${tanks.length + 1}, e.g. Office tank`} style={{ flexGrow: 0, flexBasis: "auto" }} />
+              <Label>Water</Label>
+              <Segmented<TankType> items={TYPES.map((t) => ({ id: t.id, label: t.short }))} value={newTank.type} onChange={(v) => setNewTank({ ...newTank, type: v })} />
+              <Label>Size (gallons)</Label>
+              <Segmented<SizeId> items={SIZES.map((z) => ({ id: z.id, label: z.short }))} value={newTank.size} onChange={(v) => setNewTank({ ...newTank, size: v })} />
+              <Btn label="Add tank and book for it" kind="soft" icon="plus" onPress={saveNewTank} />
+            </Animated.View>
+          ) : (
+            <Text style={T.small}>To change the water type or size, edit the tank on the Tanks tab.</Text>
+          )}
         </Panel>
 
         <Panel index={2}>
@@ -293,7 +321,7 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
           {useProfile ? (
             <Animated.View key="profile" entering={FadeIn.duration(200)} layout={layout} style={{ gap: 10 }}>
               <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 10 }}>
-                {[["Name", profile.name], ["Phone", profile.phone], [`Address in ${profile.city}`, addressLine(profile)], ...(profile.access ? [["Access notes", profile.access]] : [])].map(([k, v]) => (
+                {[["Name", profile.name], ["Phone", profile.phone], ...(profile.email ? [["Email", profile.email]] : []), [`Address in ${profile.city}`, addressLine(profile)], ...(profile.access ? [["Access notes", profile.access]] : [])].map(([k, v]) => (
                   <View key={k} style={{ width: k === "Name" || k === "Phone" ? "50%" : "100%", paddingRight: 8 }}><Label>{k}</Label><Text style={T.body}>{v}</Text></View>
                 ))}
               </View>
@@ -302,9 +330,10 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
           ) : (
             <Animated.View key="typed" entering={FadeIn.duration(200)} layout={layout} style={{ gap: 12 }}>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-                <Field label="Name" value={name} onChangeText={setName} autoComplete="name" textContentType="name" />
-                <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" />
+                <Field label="Name" value={name} onChangeText={setName} autoComplete="name" textContentType="name" placeholder="Your name" />
+                <Field label="Phone number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="416 555 0123" />
               </View>
+              <Field label="Email (optional)" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" placeholder="For your visit report and receipt" style={{ flexGrow: 0, flexShrink: 0, flexBasis: "auto" }} />
               <Field label={`Visit address in ${city}`} value={address} onChangeText={setAddress} autoComplete="street-address" textContentType="fullStreetAddress" placeholder="Street, unit, postal code" style={{ flexGrow: 0, flexShrink: 0, flexBasis: "auto" }} />
             </Animated.View>
           )}

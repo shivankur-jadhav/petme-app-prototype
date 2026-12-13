@@ -104,7 +104,7 @@ export function Badge({ text, tone = "cyan", dot, pulse, dashed }: { text: strin
 
 export function Btn({
   label, onPress, kind = "primary", icon, small, block, disabled, confirm,
-}: { label: string; onPress?: () => void; kind?: "primary" | "sec" | "ghost" | "danger" | "plain"; icon?: string; small?: boolean; block?: boolean; disabled?: boolean;
+}: { label: string; onPress?: () => void; kind?: "primary" | "soft" | "sec" | "ghost" | "danger" | "plain"; icon?: string; small?: boolean; block?: boolean; disabled?: boolean;
   /** For cancelling or removing: when set (and the setting is on), the first tap asks "Tap again to …" and only the second tap acts. */
   confirm?: string }) {
   const [armed, setArmed] = useState(false);
@@ -121,6 +121,7 @@ export function Btn({
   if (armed) kind = "danger";
   const k = {
     primary: { bg: C.primary, fg: C.onPrimary, bd: C.primary },
+    soft: { bg: C.primaryTint, fg: C.primary, bd: C.primaryGlow }, // calm tinted button for invitations like "Book a service"
     sec: { bg: "transparent", fg: C.primary, bd: C.primaryGlow },
     ghost: { bg: C.sHigh, fg: C.primary, bd: "transparent" },
     danger: { bg: "rgba(244,63,94,0.08)", fg: C.crit, bd: "rgba(244,63,94,0.5)" },
@@ -186,8 +187,8 @@ export function Chips<T extends string>({ items, value, onChange }: { items: { i
         const on = it.id === value;
         return (
           <Press key={it.id} onPress={() => onChange(it.id)} accessibilityRole="button" accessibilityState={{ selected: on }}
-            style={[st.chip, on && { backgroundColor: C.tertiary, borderColor: C.tertiary }]}>
-            <Text style={[st.chipText, on && { color: C.onPrimary, fontFamily: F.body600 }]}>{it.label}</Text>
+            style={[st.chip, on && { backgroundColor: C.sel, borderColor: C.primary }]}>
+            <Text style={[st.chipText, on && { color: C.primary, fontFamily: F.body600 }]}>{it.label}</Text>
           </Press>
         );
       })}

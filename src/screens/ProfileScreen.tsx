@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, SlideInRight, SlideOutRight, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { C, F, R, T, ThemePref, themed } from "../theme";
+import { A, C, F, R, T, ThemePref, themed } from "../theme";
+import Svg, { Path } from "react-native-svg";
 import { Icon } from "../components/Icon";
 import { Badge, Btn, Check, Chips, Field, Label, Panel, Press, SecHeader, Segmented, enter, haptic } from "../components/ui";
 import { TabId } from "../components/visuals";
@@ -19,10 +20,20 @@ export default function ProfileScreen({ onClose, go }: { onClose: () => void; go
   const [d, setD] = useState<Profile>(profile);
   const [err, setErr] = useState("");
   const set = (p: Partial<Profile>) => { setD((prev) => ({ ...prev, ...p })); setErr(""); };
-  const dirty = (Object.keys(d) as (keyof Profile)[]).some((k) => k !== "since" && k !== "plan" && k !== "pay" && d[k] !== profile[k]);
+  const dirty = (Object.keys(d) as (keyof Profile)[]).some((k) => k !== "since" && k !== "plan" && k !== "pay" && k !== "account" && d[k] !== profile[k]);
   // Care plan and referral save right away (not with the Save button).
   const setPlan = (plan: CarePlan | undefined, msg: string) => { setProfile({ plan }); setD((x) => ({ ...x, plan })); haptic.success(); toast(msg); };
   const plan = profile.plan;
+  // How the customer uses the app: an account (phone or email, saved on this phone for now), Google (needs the backend), or as a guest.
+  const [signing, setSigning] = useState(false);
+  const setAccount = (account: Profile["account"], msg: string) => { setProfile({ account }); setD((x) => ({ ...x, account })); setSigning(false); haptic.success(); toast(msg); };
+  const createAccount = () => {
+    if (!d.name.trim()) return fail("Add your name to create your account.");
+    if (!phoneOk(d.phone) && !validEmail(d.email)) return fail("Add a phone number or an email address.");
+    if (d.email.trim() && !validEmail(d.email)) return fail("Check the email address.");
+    setProfile({ name: d.name.trim(), phone: d.phone.trim(), email: d.email.trim(), account: "phone" }); setD((x) => ({ ...x, account: "phone" }));
+    setSigning(false); setErr(""); haptic.success(); toast(`Welcome, ${d.name.trim().split(/\s+/)[0]}. Your account is set up.`);
+  };
   const code = profile.referral || referralCode(d.name);
   const share = async () => {
     haptic.soft();
@@ -84,6 +95,51 @@ export default function ProfileScreen({ onClose, go }: { onClose: () => void; go
             </View>
           </Animated.View>
 
+          <Panel index={1}>
+            {profile.account && !signing ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: C.primaryTint }}>
+                  <Icon name={profile.account === "guest" ? "user" : "lock"} size={18} color={C.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={T.h3}>{profile.account === "guest" ? "Using PetMe as a guest" : "Your PetMe account"}</Text>
+                  <Text style={T.small} numberOfLines={1}>{profile.account === "guest" ? "Sign in to keep your tanks and visits if you change phones." : profile.phone || profile.email}</Text>
+                </View>
+                {profile.account === "guest"
+                  ? <Btn small kind="soft" label="Sign in" onPress={() => { haptic.tap(); setSigning(true); }} />
+                  : <Btn small kind="plain" label="Sign out" confirm="Tap again to sign out" onPress={() => setAccount(undefined, "Signed out. Your details stay on this phone.")} />}
+              </View>
+            ) : (
+              <Animated.View entering={FadeIn.duration(200)} style={{ gap: 10 }}>
+                <SecHeader title="Sign in to PetMe" icon="user" />
+                <Text style={T.small}>Keep your tanks, visits and reports in one place.</Text>
+                <Press onPress={() => { haptic.tap(); toast("Google sign-in is coming soon. Use your phone or email for now."); }} accessibilityRole="button" accessibilityLabel="Continue with Google" style={s.auth}>
+                  <GoogleMark />
+                  <Text style={s.authText}>Continue with Google</Text>
+                  <Badge text="Soon" tone="slate" />
+                </Press>
+                <Press onPress={() => { haptic.tap(); setSigning(!signing || !!profile.account); }} accessibilityRole="button" accessibilityLabel="Sign in with phone or email" style={s.auth}>
+                  <Icon name="phone" size={18} color={C.primary} />
+                  <Text style={s.authText}>Sign in with phone or email</Text>
+                </Press>
+                {signing ? (
+                  <Animated.View entering={FadeIn.duration(200)} style={{ gap: 10 }}>
+                    <Field label="Name" value={d.name} onChangeText={(v) => set({ name: v })} autoComplete="name" textContentType="name" placeholder="Your name" style={COL} />
+                    <Field label="Phone number" value={d.phone} onChangeText={(v) => set({ phone: v })} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="416 555 0123" style={COL} />
+                    <Field label="Email (optional)" value={d.email} onChangeText={(v) => set({ email: v })} keyboardType="email-address" autoCapitalize="none" autoComplete="email" placeholder="you@email.com" style={COL} />
+                    <Btn label="Continue" kind="soft" icon="check" onPress={createAccount} />
+                    <Text style={T.small}>Prototype: your account is kept on this phone. Text-message codes come with the PetMe server.</Text>
+                  </Animated.View>
+                ) : null}
+                {profile.account !== "guest" ? (
+                  <Btn kind="plain" label="Continue as a guest" onPress={() => setAccount("guest", "You're using PetMe as a guest.")} />
+                ) : (
+                  <Btn kind="plain" label="Not now" onPress={() => { haptic.tap(); setSigning(false); }} />
+                )}
+              </Animated.View>
+            )}
+          </Panel>
+
           <Animated.View entering={enter(1)} style={{ flexDirection: "row", gap: 10 }}>
             {[[String(done), "Visits done"], [String(upcoming), "Upcoming"], [money0(paid), "Paid so far"]].map(([v, l]) => (
               <View key={l} style={s.stat}>
@@ -96,8 +152,8 @@ export default function ProfileScreen({ onClose, go }: { onClose: () => void; go
           <Panel index={2}>
             <SecHeader title="Contact" icon="user" />
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-              <Field label="Name" value={d.name} onChangeText={(v) => set({ name: v })} autoComplete="name" textContentType="name" />
-              <Field label="Phone" value={d.phone} onChangeText={(v) => set({ phone: v })} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" />
+              <Field label="Name" value={d.name} onChangeText={(v) => set({ name: v })} autoComplete="name" textContentType="name" placeholder="Your name" />
+              <Field label="Phone number" value={d.phone} onChangeText={(v) => set({ phone: v })} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="416 555 0123" />
             </View>
             <Field label="Email" value={d.email} onChangeText={(v) => set({ email: v })} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" placeholder="For visit reports and receipts" style={COL} />
           </Panel>
@@ -219,7 +275,21 @@ export default function ProfileScreen({ onClose, go }: { onClose: () => void; go
   );
 }
 
+/** Google's "G" in its four colours (brand colours are fixed, so they are not theme tokens). */
+function GoogleMark() {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 48 48">
+      <Path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.8 6.1C12.4 13.7 17.7 9.5 24 9.5z" />
+      <Path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.5 5.8c4.4-4 6.8-10 6.8-17.2z" />
+      <Path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.8l7.8-6.1z" />
+      <Path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.8 6.1C6.6 42.6 14.6 48 24 48z" />
+    </Svg>
+  );
+}
+
 const s = themed(() => StyleSheet.create({
+  auth: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: A.big ? 56 : 48, paddingHorizontal: 14, borderRadius: R.lg, borderWidth: 1, borderColor: C.line2, backgroundColor: C.glass },
+  authText: { flex: 1, fontFamily: F.body600, fontSize: A.big ? 16 : 15, color: C.ink },
   avatar: { width: 64, height: 64, borderRadius: R.lg, backgroundColor: C.sTop, borderWidth: 1, borderColor: C.primary, alignItems: "center", justifyContent: "center" },
   stat: { flex: 1, backgroundColor: C.s, borderWidth: 1, borderColor: C.hair, borderRadius: R.lg, padding: 12 },
 }));

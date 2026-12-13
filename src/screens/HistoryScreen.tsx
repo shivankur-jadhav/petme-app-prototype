@@ -49,7 +49,7 @@ export default function HistoryScreen({ openReport, go }: { openReport: (id: str
         </Animated.View>
       )) : (
         <Empty title="No visits yet" text="Booked visits and their service reports appear here, with the water test results your technician logs.">
-          <Btn label="Book your first visit" icon="cal" onPress={() => go("book")} />
+          <Btn label="Book your first visit" kind="soft" icon="cal" onPress={() => go("book")} />
         </Empty>
       )}
     </Screen>
@@ -218,7 +218,7 @@ export function ReportScreen({ id, onClose, go }: { id: string; onClose: () => v
             }} />
           </Animated.View>
         ) : null}
-        {done ? <Btn label="Book the next visit" icon="cal" onPress={() => { onClose(); go("book"); }} /> : null}
+        {done ? <Btn label="Book the next visit" kind="soft" icon="cal" onPress={() => { onClose(); go("book"); }} /> : null}
       </ScrollView>
     </Animated.View>
   );
