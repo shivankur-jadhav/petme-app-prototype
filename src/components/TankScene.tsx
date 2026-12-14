@@ -334,6 +334,9 @@ function Anubias({ x, y, k = 1 }: { x: number; y: number; k?: number }) {
   const leaves = [[-42, 1], [-14, 1.15], [16, 1.05], [44, 0.9]];
   return (
     <G transform={`translate(${x} ${y}) scale(${k})`}>
+      {/* the rhizome lies along the wood, with little roots gripping it */}
+      <Path d="M-9 1l-2 6M-3 2l-1 6M3 2l1 6M9 1l2 5" stroke="#4a3a22" strokeWidth={1} strokeLinecap="round" />
+      <Path d="M-13 1c6-2 18-2 26-1" stroke="#3f5a2c" strokeWidth={4} strokeLinecap="round" fill="none" />
       {leaves.map(([a, s], i) => (
         <G key={i} transform={`rotate(${a}) scale(${s})`}>
           <Path d="M0 0v-10" stroke="#2f6b3a" strokeWidth={1.6} />
@@ -545,7 +548,7 @@ function freshLayers(planted: boolean): Layer[] {
       <Driftwood small={planted} />
     </G> },
     // anubias tied to the wood
-    { sway: { x: planted ? 104 : 132, y: planted ? 150 : 122, deg: 2.5, dur: 3300, delay: 400 }, el: <Anubias x={planted ? 104 : 132} y={planted ? 150 : 122} k={planted ? 0.8 : 1} /> },
+    { sway: { x: planted ? 100 : 132, y: planted ? 170 : 122, deg: 1.5, dur: 3300, delay: 400 }, el: <Anubias x={planted ? 100 : 132} y={planted ? 170 : 122} k={planted ? 0.8 : 1} /> },
     ...(planted ? [{ el: <G>
       <Path d="M176 200c-4-20 8-34 24-36 10-8 26-6 32 6 10 4 14 16 12 30z" fill="#6b7280" />
       <Path d="M186 184c8-4 16-2 22 4M204 174c8 0 14 4 18 10M214 192c6-2 12 0 16 4" stroke="#4b5563" strokeWidth={1.4} fill="none" />
