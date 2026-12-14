@@ -384,7 +384,7 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
               ["Booking charge already paid", money(-q.bookTotal), true],
             ]}
             totalLabel={q.monthly ? "Due after the first visit" : "Due after visit"}
-            totalSub={q.monthly ? `Service ${money(q.total)}, less the booking charge. Then ${money(q.total)} after each visit, about ${money(q.monthly)} a month` : `Service ${money(q.total)}, less the ${money(q.bookTotal)} you paid when booking`}
+            totalSub={q.monthly ? `Then ${money(q.total)} after each visit` : undefined}
             total={money(q.due)}
           />
         </Panel>
