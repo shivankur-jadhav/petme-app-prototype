@@ -395,6 +395,32 @@ function Floaters({ x0, x1 }: { x0: number; x1: number }) {
   );
 }
 
+/** Floating plants for the surface: rosettes of water lettuce with dangling roots, and scattered duckweed. */
+function Lettuce({ x, k = 1 }: { x: number; k?: number }) {
+  return (
+    <G transform={`translate(${x} 13) scale(${k})`}>
+      {[-8, -3, 2, 7].map((dx, i) => <Path key={"r" + i} d={`M${dx * 0.6} 2q${(i - 1.5) * 2} 10 ${(i - 1.5) * 1.5} ${16 + (i % 2) * 6}`} stroke="#e7f5c4" strokeWidth={0.6} fill="none" opacity={0.5} />)}
+      {[[-9, -14], [9, 14], [-5, -32], [5, 32], [0, 0]].map(([dx, a], i) => (
+        <G key={i} transform={`translate(${dx} 0) rotate(${a})`}>
+          <Path d="M0 2c-6-1-8-6-5-9 2-2 8-2 10 0 3 3 1 8-5 9z" fill={["#9bd46a", "#86c45a", "#a8dc78", "#7fbf55", "#b3e384"][i]} />
+          <Path d="M0 1v-7M-3 0l-1-5M3 0l1-5" stroke="#6aa645" strokeWidth={0.5} />
+        </G>
+      ))}
+    </G>
+  );
+}
+
+function Duckweed({ x0, x1, n }: { x0: number; x1: number; n: number }) {
+  return (
+    <G>
+      {Array.from({ length: n }).map((_, i) => {
+        const x = x0 + (x1 - x0) * rnd(i, 71), y = 11 + rnd(i, 72) * 2.5, r = 1.4 + rnd(i, 73) * 1;
+        return <Ellipse key={i} cx={x} cy={y} rx={r} ry={r * 0.5} fill={i % 3 ? "#8bc34a" : "#a5d65f"} />;
+      })}
+    </G>
+  );
+}
+
 /** Stacked slate: flat slabs, each with a lit top edge and a darker face, forming a tower with a cave at its foot. */
 function SlateTower() {
   const slabs: [number, number, number, number][] = [
@@ -565,6 +591,9 @@ function freshLayers(planted: boolean): Layer[] {
     </G> },
     // floating plants drifting at the surface
     { sway: { x: 215, y: 8, deg: 1.4, dur: 6200, delay: 300 }, el: <Floaters x0={150} x1={280} /> },
+    // water lettuce rosettes and duckweed drifting on the surface
+    // (kept in the open water between the "My tank" label and the "Film your tank" button)
+    { sway: { x: 160, y: 8, deg: 1.2, dur: 7000, delay: 1100 }, el: <G><Duckweed x0={96} x1={232} n={26} /><Lettuce x={118} k={1} /><Lettuce x={196} k={0.8} /></G> },
     { el: planted ? (
       <G>
         <Path d="M0 192c50-4 100 2 150-1s100-5 150 0 70 3 100 0V210H0z" fill="#2a2018" />

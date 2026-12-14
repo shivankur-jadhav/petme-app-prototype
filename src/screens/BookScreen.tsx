@@ -12,6 +12,7 @@ import {
   ALL_IDEAS, CITIES, RECUR, SERVICES, SIZES, TYPES, WINDOWS, by, addressLine, dateOptions, fmtDate, fmtDur, makeBooking, phoneOk, money, money0, quote,
   areaOf, AWAY_ADDONS, AWAY_DEFAULT, AWAY_EVERY, AWAY_LEVELS, PAY_METHODS, awayDays, backDate, buildingLine,
   AwayPlan, PayId, RecurId, ServiceId, SizeId, TankType,
+  HST,
 } from "../data";
 
 export default function BookScreen({ showSheet, closeSheet, openReport }: { showSheet: (n: React.ReactNode) => void; closeSheet: () => void; openReport: (id: string) => void }) {
@@ -60,6 +61,9 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
   const postal = useProfile ? profile.postal : address;
   const area = areaOf(postal);
   const q = quote({ service, type: tank.type, size: tank.size, recur, city, away: trip, postal });
+  // Billing summary: service and HST before any discount, then the discount (tax included) so each line adds up.
+  const fullTax = Math.round((q.subtotal + q.discAmt) * HST * 100) / 100;
+  const fullTotal = Math.round((q.subtotal + q.discAmt + fullTax) * 100) / 100;
   const tripDays = useMemo(() => (isAway && date ? awayDays(date, trip) : []), [isAway, date, trip.nights, trip.every]);
   const wishItems = wish.map((id) => by(ALL_IDEAS, id)).filter(Boolean);
 
@@ -379,8 +383,9 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
               ...(isAway
                 ? [[`Vacation care, ${q.visits} visit${q.visits > 1 ? "s" : ""}`, money(q.base - q.addons + q.travel)] as [string, string], ...(q.addons ? [["Add-ons", money(q.addons)] as [string, string]] : [])]
                 : [[`Service: ${q.svc.name}`, money(q.base + q.travel)] as [string, string]]),
-              ...(q.discAmt ? [[isAway ? "Longer trip saving" : "Plan discount", money(-q.discAmt), true] as [string, string, boolean]] : []),
-              ["HST 13%", money(q.tax)],
+              ["HST 13%", money(fullTax)],
+              ["Subtotal", money(fullTotal)],
+              ...(q.discAmt ? [[isAway ? "Longer trip saving" : "Plan discount", money(q.total - fullTotal), true] as [string, string, boolean]] : []),
               ["Booking charge already paid", money(-q.bookTotal), true],
             ]}
             totalLabel={q.monthly ? "Due after the first visit" : "Due after visit"}

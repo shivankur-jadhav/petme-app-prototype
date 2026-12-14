@@ -14,7 +14,7 @@ import { Badge, haptic } from "./ui";
 import { Metric, TankType, chemOf, judge } from "../data";
 
 /* ---------------- Metric pod with animated gauge ---------------- */
-export function MetricPod({ m, value, type, index = 0 }: { m: Metric; value: number; type: TankType; index?: number }) {
+export function MetricPod({ m, value, type, index = 0, wide }: { m: Metric; value: number; type: TankType; index?: number; wide?: boolean }) {
   const j = judge(m, value, type);
   const r = j.range; // [okLo, okHi, watchLo, watchHi]
   const span = r[3] - r[2] || 1;
@@ -31,15 +31,16 @@ export function MetricPod({ m, value, type, index = 0 }: { m: Metric; value: num
         <Text style={T.label} numberOfLines={1}>{m.label}</Text>
         <Badge text={j.label} tone={j.level === "ok" ? "ok" : j.level} dot pulse={j.level !== "ok"} />
       </View>
-      <Text style={[ms.val, { color }]}>
+      <Text style={[ms.val, { color }, wide && { textAlign: "center" }]}>
         {value.toFixed(m.dec)}
         {m.unit ? <Text style={ms.unit}> {m.unit}</Text> : null}
       </Text>
       <View style={ms.track} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+        <View style={ms.rail} />
         <View style={[ms.okZone, { left: `${okL * 100}%`, width: `${okW * 100}%` }]} />
         <Animated.View style={[ms.dot, { backgroundColor: color }, dot]} />
       </View>
-      <Text style={ms.tgt}>Target {r[0]} – {r[1]}{m.unit ? " " + m.unit : ""}</Text>
+      <Text style={[ms.tgt, wide && { textAlign: "center" }]}>Target {r[0]} – {r[1]}{m.unit ? " " + m.unit : ""}</Text>
     </View>
   );
 }
@@ -49,6 +50,7 @@ const ms = themed(() => StyleSheet.create({
   val: { fontFamily: F.head700, fontSize: 27, letterSpacing: -0.5 },
   unit: { fontFamily: F.body500, fontSize: 12, color: C.muted, letterSpacing: 0 },
   track: { height: 8, justifyContent: "center" },
+  rail: { position: "absolute", left: 0, right: 0, height: 4, borderRadius: 2, backgroundColor: C.hair },
   okZone: { position: "absolute", height: 4, borderRadius: 2, backgroundColor: "rgba(16,185,129,0.35)" },
   dot: { width: 8, height: 8, borderRadius: 4, position: "absolute", left: 0 },
   tgt: { fontFamily: F.mono, fontSize: 11, color: C.muted },
@@ -58,7 +60,7 @@ export function MetricGrid({ readings, type, metrics }: { readings: Record<strin
   const shown = metrics.filter((m) => readings[m.id] != null && !isNaN(readings[m.id]));
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-      {shown.map((m, i) => <MetricPod key={m.id} m={m} value={Number(readings[m.id])} type={type} index={i} />)}
+      {shown.map((m, i) => <MetricPod key={m.id} m={m} value={Number(readings[m.id])} type={type} index={i} wide={shown.length % 2 === 1 && i === shown.length - 1} />)}
     </View>
   );
 }
