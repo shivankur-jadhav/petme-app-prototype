@@ -74,7 +74,7 @@ Each card in Livestock → "Fish that suit your tank" has "Buy now" (hidden when
 
 ## Water test tiles and billing
 - `MetricGrid`: each tile's bar shows the whole range (grey rail) with the target zone in green; with an odd number of readings the last tile is full width and its number and target are centred.
-- Book's billing summary after the booking charge: service price, HST 13%, Subtotal, then Plan discount (or Longer trip saving, shown tax included so the lines add up), Booking charge already paid, and "Due after visit" ("Due after the first visit" plus "Then $X after each visit" on a plan).
+- Book's billing summary after the booking charge: service price, HST 13%, Subtotal (sub-highlight: dashed rule above, bolder; `"sub"` row in `Ledger`), then Plan discount (or Longer trip saving, shown tax included so the lines add up), Booking charge already paid, and "Due after visit" ("Due after the first visit" plus "Then $X after each visit" on a plan).
 
 ## Help & PetMe
 The help button in the header (next to the avatar) and Profile → "Help & support" open `HelpScreen` (`src/screens/HelpScreen.tsx`), a full page drawn above the tab bar: Contact us (24/7 badge, "Chat with us now", Call and Email through `tel:` / `mailto:` with a toast showing the number or address if the phone can't open them), About PetMe, What customers say, Questions (accordion) and Careers ("Apply by email"). All the words live in `src/company.ts`.

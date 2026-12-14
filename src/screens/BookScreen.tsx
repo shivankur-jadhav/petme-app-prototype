@@ -384,7 +384,7 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
                 ? [[`Vacation care, ${q.visits} visit${q.visits > 1 ? "s" : ""}`, money(q.base - q.addons + q.travel)] as [string, string], ...(q.addons ? [["Add-ons", money(q.addons)] as [string, string]] : [])]
                 : [[`Service: ${q.svc.name}`, money(q.base + q.travel)] as [string, string]]),
               ["HST 13%", money(fullTax)],
-              ["Subtotal", money(fullTotal)],
+              ["Subtotal", money(fullTotal), "sub"],
               ...(q.discAmt ? [[isAway ? "Longer trip saving" : "Plan discount", money(q.total - fullTotal), true] as [string, string, boolean]] : []),
               ["Booking charge already paid", money(-q.bookTotal), true],
             ]}

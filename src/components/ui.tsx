@@ -225,13 +225,14 @@ export function Check({ label, value, onChange }: { label: string; value: boolea
   );
 }
 
-export function Ledger({ rows, totalLabel, totalSub, total }: { rows: [string, string, boolean?][]; totalLabel: string; totalSub?: string; total: string }) {
+/** A row's third value: true for a discount (blue), or "sub" for a subtotal (a thin rule above, a little bolder). */
+export function Ledger({ rows, totalLabel, totalSub, total }: { rows: [string, string, (boolean | "sub")?][]; totalLabel: string; totalSub?: string; total: string }) {
   return (
     <View style={{ gap: 8 }}>
       {rows.map(([a, b, disc], i) => (
-        <View key={i} style={st.lrow}>
-          <Text style={[st.mono, disc && { color: C.tertiary }, { flex: 1 }]} numberOfLines={1}>{a}</Text>
-          <Text style={[st.mono, disc && { color: C.tertiary }]}>{b}</Text>
+        <View key={i} style={[st.lrow, disc === "sub" && st.lsub]}>
+          <Text style={[st.mono, disc === true && { color: C.tertiary }, disc === "sub" && st.lsubText, { flex: 1 }]} numberOfLines={1}>{a}</Text>
+          <Text style={[st.mono, disc === true && { color: C.tertiary }, disc === "sub" && st.lsubText]}>{b}</Text>
         </View>
       ))}
       <View style={st.ltot}>
@@ -349,6 +350,8 @@ export const st = themed(() => StyleSheet.create({
   box: { width: A.big ? 28 : 20, height: A.big ? 28 : 20, borderRadius: 4, borderWidth: 1.5, borderColor: C.line2, alignItems: "center", justifyContent: "center" },
   mono: { fontFamily: F.mono, fontSize: 13, color: C.ink },
   lrow: { flexDirection: "row", justifyContent: "space-between", gap: 10 },
+  lsub: { borderTopWidth: 1, borderTopColor: C.hair, borderStyle: "dashed", paddingTop: 8, marginBottom: 4 },
+  lsubText: { fontFamily: F.mono, fontWeight: "700", fontSize: 14 },
   ltot: { flexDirection: "row", alignItems: "flex-end", gap: 10, borderTopWidth: 1, borderTopColor: C.hair, paddingTop: 12, marginTop: 4 },
   ltotAmt: { fontFamily: F.mono, fontSize: 26, fontWeight: "600", color: C.ink },
   empty: { borderWidth: 1, borderStyle: "dashed", borderColor: C.line2, borderRadius: R.lg, padding: 20, gap: 10 },
