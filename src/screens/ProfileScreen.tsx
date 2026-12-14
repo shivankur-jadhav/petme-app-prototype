@@ -193,7 +193,7 @@ export default function ProfileScreen({ onClose, go }: { onClose: () => void; go
                   style={{ gap: 6, padding: 12, borderRadius: R.lg, borderWidth: 1, borderColor: on ? C.primary : C.line2, backgroundColor: on ? C.sel : C.sLow }}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                     <View style={{ flex: 1 }}><Text style={T.h3}>{p.name}</Text><Text style={T.small}>{p.sub}</Text></View>
-                    <Text style={{ fontFamily: F.head700, fontSize: 17, color: C.ink }}>~{money0(planMonthly(p.id, tank, profile.city))}<Text style={T.small}>/mo</Text></Text>
+                    <Text style={{ fontFamily: F.head700, fontSize: 17, color: C.ink }}>~{money0(planMonthly(p.id, tank, profile.city, profile.postal))}<Text style={T.small}>/mo</Text></Text>
                   </View>
                   {on || !plan ? p.perks.map((k) => (
                     <View key={k} style={{ flexDirection: "row", gap: 8, alignItems: "center" }}><Icon name="check" size={13} color={C.ok} width={2.4} /><Text style={T.body2}>{k}</Text></View>
@@ -210,7 +210,7 @@ export default function ProfileScreen({ onClose, go }: { onClose: () => void; go
                 </View>
               </Animated.View>
             ) : null}
-            <Text style={T.small}>Prices include HST and travel to {profile.city}. Pause, skip or end any time. Nothing is charged in this prototype.</Text>
+            <Text style={T.small}>Prices include HST and travel to your address. Pause, skip or end any time. Nothing is charged in this prototype.</Text>
           </Panel>
 
           <Panel index={4}>

@@ -1,3 +1,4 @@
+import { FSA } from "./fsa";
 // Business model, catalogue and helpers. Prices are starter assumptions to validate with real customers.
 
 export type TankType = "fresh" | "planted" | "salt";
@@ -49,9 +50,9 @@ export const PLANS: { id: PlanId; name: string; sub: string; every: RecurId; per
   { id: "all", name: "Everything included", sub: "Every 2 weeks, nothing extra to pay", every: "w2", perks: ["Maintenance every 2 weeks", "Emergency visits included, no visit charge", "Two nights of vacation care a year", "Replacement filter media included"], extra: 25 },
 ];
 /** Monthly price of a plan for a tank: the visit price with the plan's discount, times visits per month, plus extras. */
-export function planMonthly(id: PlanId, t: { type: TankType; size: SizeId }, city: string) {
+export function planMonthly(id: PlanId, t: { type: TankType; size: SizeId }, city: string, postal?: string) {
   const pl = by(PLANS, id)!;
-  const q = quote({ service: "clean", type: t.type, size: t.size, recur: pl.every, city });
+  const q = quote({ service: "clean", type: t.type, size: t.size, recur: pl.every, city, postal });
   return Math.round((q.monthly + pl.extra * 1.13) );
 }
 export const referralCode = (name: string) => ((name.trim().split(/\s+/)[0] || "PETME").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 6) || "PETME") + "20";
@@ -141,16 +142,19 @@ export const TYPES: { id: TankType; name: string; short: string; mult: number; c
   { id: "salt", name: "Saltwater reef", short: "Saltwater", mult: 1.4, chem: "salt" },
 ];
 
+/* Prices: starter numbers set against GTA aquarium services in December 2026 (CAD, before HST and travel):
+ * maintenance about $95 to $180 a visit (reef at the top), moves from about $499, in-home water testing $50 to $150,
+ * emergency call-outs about $125 to $150 plus parts, fish-sitting drop-ins about $35 to $75 a visit. */
 export const SERVICES: {
   id: ServiceId; icon: string; name: string; tag: string; blurb: string;
   base: Record<SizeId, number>; hours: Record<SizeId, number>; typeMult: boolean;
 }[] = [
-  { id: "clean", icon: "drop", name: "Routine maintenance", tag: "Water change and full tank care", blurb: "Water test, 20 to 30% water change, glass and decor clean, filter media rinse, equipment check.", base: { s: 85, m: 120, l: 180, xl: 260 }, hours: { s: 1.25, m: 1.75, l: 2.5, xl: 3.5 }, typeMult: true },
-  { id: "consult", icon: "flask", name: "Water chemistry and advice", tag: "Full test and a written plan", blurb: "In-home assessment, full water test, stocking and care advice, then a written plan for your tank.", base: { s: 79, m: 79, l: 79, xl: 79 }, hours: { s: 1, m: 1, l: 1, xl: 1 }, typeMult: false },
-  { id: "setup", icon: "tank", name: "New tank setup", tag: "From empty stand to cycling tank", blurb: "Placement and leveling, equipment, filling, aquascape, and a cycling plan before fish go in.", base: { s: 180, m: 260, l: 380, xl: 560 }, hours: { s: 2.5, m: 3.5, l: 5, xl: 7 }, typeMult: true },
-  { id: "move", icon: "truck", name: "Tank move", tag: "Livestock kept safe the whole way", blurb: "Bag livestock in tank water, drain and pack, transport, re-level and refill at the new address.", base: { s: 280, m: 380, l: 520, xl: 760 }, hours: { s: 3, m: 4, l: 6, xl: 8 }, typeMult: true },
-  { id: "emergency", icon: "bolt", name: "Emergency visit", tag: "Leaks, crashes, failed equipment", blurb: "Same or next day. Stop the problem, test the water, move livestock to safety if needed.", base: { s: 150, m: 170, l: 200, xl: 240 }, hours: { s: 1.5, m: 1.5, l: 1.5, xl: 1.5 }, typeMult: false },
-  { id: "away", icon: "plane", name: "Vacation care", tag: "Feeding and checks while you're away", blurb: "We visit while you travel: feed measured portions, check every fish and the equipment, and send you a photo and a note after each visit.", base: { s: 35, m: 39, l: 45, xl: 55 }, hours: { s: 0.5, m: 0.5, l: 0.6, xl: 0.75 }, typeMult: false },
+  { id: "clean", icon: "drop", name: "Routine maintenance", tag: "Water change and full tank care", blurb: "Water test, 20 to 30% water change, glass and decor clean, filter media rinse, equipment check.", base: { s: 95, m: 125, l: 165, xl: 230 }, hours: { s: 1.25, m: 1.75, l: 2.5, xl: 3.5 }, typeMult: true },
+  { id: "consult", icon: "flask", name: "Water chemistry and advice", tag: "Full test and a written plan", blurb: "In-home assessment, full water test, stocking and care advice, then a written plan for your tank.", base: { s: 95, m: 105, l: 115, xl: 135 }, hours: { s: 1, m: 1, l: 1, xl: 1 }, typeMult: false },
+  { id: "setup", icon: "tank", name: "New tank setup", tag: "From empty stand to cycling tank", blurb: "Placement and leveling, equipment, filling, aquascape, and a cycling plan before fish go in.", base: { s: 199, m: 299, l: 449, xl: 699 }, hours: { s: 2.5, m: 3.5, l: 5, xl: 7 }, typeMult: true },
+  { id: "move", icon: "truck", name: "Tank move", tag: "Livestock kept safe the whole way", blurb: "Bag livestock in tank water, drain and pack, transport, re-level and refill at the new address.", base: { s: 399, m: 499, l: 699, xl: 999 }, hours: { s: 3, m: 4, l: 6, xl: 8 }, typeMult: true },
+  { id: "emergency", icon: "bolt", name: "Emergency visit", tag: "Leaks, crashes, failed equipment", blurb: "Same or next day. Stop the problem, test the water, move livestock to safety if needed.", base: { s: 165, m: 185, l: 215, xl: 255 }, hours: { s: 1.5, m: 1.5, l: 1.5, xl: 1.5 }, typeMult: false },
+  { id: "away", icon: "plane", name: "Vacation care", tag: "Feeding and checks while you're away", blurb: "We visit while you travel: feed measured portions, check every fish and the equipment, and send you a photo and a note after each visit.", base: { s: 39, m: 42, l: 49, xl: 59 }, hours: { s: 0.5, m: 0.5, l: 0.6, xl: 0.75 }, typeMult: false },
 ];
 
 /* ---------- vacation care: visits while the customer is away ---------- */
@@ -160,9 +164,9 @@ export type AwayPlan = { level: AwayLevel; nights: number; every: number; addons
 export const AWAY_DEFAULT: AwayPlan = { level: "check", nights: 7, every: 2, addons: ["meet"] };
 /** Per-visit prices by tank size (starter numbers). Travel is added per visit and folded in, like every service. */
 export const AWAY_LEVELS: { id: AwayLevel; name: string; sub: string; does: string[]; price: Record<SizeId, number>; hours: number }[] = [
-  { id: "feed", name: "Feeding visit", sub: "Quick drop-in", does: ["Measured feeding", "Every fish counted and checked", "Heater, filter and lights checked", "Photo and a note sent to you"], price: { s: 35, m: 39, l: 45, xl: 55 }, hours: 0.5 },
-  { id: "check", name: "Feed and check", sub: "Most popular", does: ["Everything in a feeding visit", "Water test: ammonia, nitrite, nitrate, pH", "Top up evaporated water", "Glass wiped, filter intake cleared"], price: { s: 49, m: 55, l: 65, xl: 79 }, hours: 0.75 },
-  { id: "full", name: "Full holiday care", sub: "Trips of a week or more", does: ["Everything in feed and check", "Partial water change once a week", "Filter media rinse", "Same technician every visit"], price: { s: 65, m: 79, l: 95, xl: 120 }, hours: 1 },
+  { id: "feed", name: "Feeding visit", sub: "Quick drop-in", does: ["Measured feeding", "Every fish counted and checked", "Heater, filter and lights checked", "Photo and a note sent to you"], price: { s: 39, m: 42, l: 49, xl: 59 }, hours: 0.5 },
+  { id: "check", name: "Feed and check", sub: "Most popular", does: ["Everything in a feeding visit", "Water test: ammonia, nitrite, nitrate, pH", "Top up evaporated water", "Glass wiped, filter intake cleared"], price: { s: 55, m: 62, l: 72, xl: 85 }, hours: 0.75 },
+  { id: "full", name: "Full holiday care", sub: "Trips of a week or more", does: ["Everything in feed and check", "Partial water change", "Filter media rinse", "Same technician every visit"], price: { s: 75, m: 89, l: 105, xl: 129 }, hours: 1 },
 ];
 export const AWAY_EVERY = [
   { id: 1, name: "Every day", sub: "Young fish, reefs" },
@@ -226,13 +230,26 @@ export const ROAD_FACTOR = 1.3; // straight-line distance x 1.3 ~ driving distan
 export const TRAVEL_FREE_KM = 10; // no travel charge within this many km of the base
 export const TRAVEL_PER_KM = 1; // $ per km beyond the free distance (one way), before HST
 export const TRAVEL_COST_PER_KM = 0.3; // our driving cost per km, counted both ways, for margins
-/** Estimated one-way driving distance from the base to a city, in whole km. */
-export function roadKm(city: string) {
-  const c = CITIES[city];
-  if (!c) return 0;
-  const rad = Math.PI / 180, dLat = (c[0] - BASE.lat) * rad, dLng = (c[1] - BASE.lng) * rad;
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(BASE.lat * rad) * Math.cos(c[0] * rad) * Math.sin(dLng / 2) ** 2;
+/** Estimated one-way driving distance from the base to a point, in whole km. */
+function kmTo(lat: number, lng: number) {
+  const rad = Math.PI / 180, dLat = (lat - BASE.lat) * rad, dLng = (lng - BASE.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(BASE.lat * rad) * Math.cos(lat * rad) * Math.sin(dLng / 2) ** 2;
   return Math.round(2 * 6371 * Math.asin(Math.sqrt(h)) * ROAD_FACTOR);
+}
+/** The postal area (first three characters, e.g. "M5V") in a postal code or a typed address, if we know where it is. */
+export function areaOf(text?: string) {
+  if (!text) return undefined;
+  const t = text.toUpperCase();
+  const m = t.match(/\b([A-Z]\d[A-Z])[ -]?\d[A-Z]\d\b/) || t.match(/^\s*([A-Z]\d[A-Z])\s*$/);
+  return m && FSA[m[1]] ? m[1] : undefined;
+}
+/** Estimated one-way driving distance from the base, in whole km: to the postal area of the address when we
+ *  know it (so travel is priced for the customer's own address), otherwise to the city centre. */
+export function roadKm(city: string, postal?: string) {
+  const a = areaOf(postal);
+  if (a) return kmTo(FSA[a][0], FSA[a][1]);
+  const c = CITIES[city];
+  return c ? kmTo(c[0], c[1]) : 0;
 }
 export const travelFee = (km: number) => Math.round(Math.max(0, km - TRAVEL_FREE_KM) * TRAVEL_PER_KM);
 /** Travel cost for bookings saved before distance pricing, which only stored a zone. */
@@ -251,7 +268,7 @@ export function by<T extends { id: string }>(list: T[], id: string): T | undefin
 }
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-export function quote(s: { service: ServiceId; type: TankType; size: SizeId; recur: RecurId; city: string; away?: AwayPlan }) {
+export function quote(s: { service: ServiceId; type: TankType; size: SizeId; recur: RecurId; city: string; away?: AwayPlan; postal?: string }) {
   const svc = by(SERVICES, s.service)!;
   const type = by(TYPES, s.type)!;
   let base = svc.base[s.size];
@@ -259,7 +276,7 @@ export function quote(s: { service: ServiceId; type: TankType; size: SizeId; rec
   base = Math.round(base / 5) * 5;
   const rec = svc.id === "clean" ? by(RECUR, s.recur) : undefined;
   let discAmt = rec ? Math.round(base * rec.disc) : 0;
-  const km = roadKm(s.city);
+  const km = roadKm(s.city, s.postal);
   let travel = travelFee(km);
   // Vacation care: a price per visit (level and tank size) times the visits, plus add-ons; travel is per visit.
   let visits = 0, perVisit = 0, addons = 0;
@@ -329,7 +346,7 @@ export function tasksFor(b: Pick<Booking, "service" | "type"> & { away?: Booking
   if (b.service === "away" && (b as Booking).away) {
     const a = (b as Booking).away!;
     if (a.level !== "feed") t.splice(3, 0, "Water test and top-up", "Wipe the glass, clear the filter intake");
-    if (a.level === "full") t.splice(5, 0, "Weekly partial water change");
+    if (a.level === "full") t.splice(5, 0, "Partial water change");
     if (a.addons.includes("plants")) t.push("Water the houseplants");
   }
   return t;
@@ -548,7 +565,7 @@ export function dateOptions(service: ServiceId) {
 }
 
 export function makeBooking(
-  s: { service: ServiceId; type: TankType; size: SizeId; recur: RecurId; city: string; date: string; win: string; tankName?: string; tankId?: string; away?: AwayPlan },
+  s: { service: ServiceId; type: TankType; size: SizeId; recur: RecurId; city: string; date: string; win: string; tankName?: string; tankId?: string; away?: AwayPlan; postal?: string },
   contact: { name: string; phone: string; address?: string; notes?: string; sms?: boolean; wishlist?: string[] },
   extra: Partial<Booking> = {}
 ): Booking {

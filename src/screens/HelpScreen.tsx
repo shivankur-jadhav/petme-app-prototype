@@ -211,6 +211,7 @@ export default function HelpScreen({ onClose, go }: { onClose: () => void; go: (
           ))}
           <Text selectable style={T.small}>Resumes to {CONTACT.careersEmail}</Text>
         </Panel>
+        <Text style={[T.small, { textAlign: "center", fontSize: 11 }]}>Travel is priced from postal area locations by GeoNames (geonames.org), CC BY 4.0.</Text>
       </ScrollView>
       {chat ? <SupportChat onClose={() => setChat(false)} go={(t) => { setChat(false); onClose(); go(t); }} /> : null}
     </Animated.View>

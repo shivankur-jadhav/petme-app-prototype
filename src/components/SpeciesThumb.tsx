@@ -105,7 +105,9 @@ const KNOWN: Species[] = [
 export const speciesByName = (name: string) => KNOWN.find((s) => s.name === name);
 
 /** Fish named on a booking, each with a small round photo, plus the photo credits the licences require. */
-export function FishChips({ names, label }: { names: string[]; label?: string }) {
+/** Fish named on a booking as small chips with a round photo; tap to open the fish. With `onRemove`, each chip
+ *  has a × to take that fish off the list (Book → "Fish to discuss at this visit"). */
+export function FishChips({ names, label, onRemove }: { names: string[]; label?: string; onRemove?: (name: string) => void }) {
   const openFish = useFishViewer();
   const found = names.map((n) => ({ n, s: speciesByName(n) }));
   const known = found.map((f) => f.s).filter(Boolean) as Species[];
@@ -116,9 +118,15 @@ export function FishChips({ names, label }: { names: string[]; label?: string })
         {found.map(({ n, s }) => (
           <Press key={n} disabled={!s} scaleTo={0.95} accessibilityLabel={`View ${n}`}
             onPress={() => { if (s) openFish({ name: s.name, art: s.art, wiki: s.wiki }); }}
-            style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 3, paddingRight: 10, paddingVertical: 3, borderRadius: 999, borderWidth: 1, borderColor: C.line, backgroundColor: C.tertTint }}>
+            style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 3, paddingRight: onRemove ? 4 : 10, paddingVertical: 3, borderRadius: 999, borderWidth: 1, borderColor: C.line, backgroundColor: C.tertTint }}>
             {s ? <SpeciesThumb species={s} size={26} round /> : null}
             <Text style={[T.small, { color: C.ink }]}>{n}</Text>
+            {onRemove ? (
+              <Press onPress={() => onRemove(n)} accessibilityRole="button" accessibilityLabel={`Remove ${n} from this visit`}
+                style={{ width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: C.sHigh }}>
+                <Icon name="close" size={12} color={C.ink2} width={2.4} />
+              </Press>
+            ) : null}
           </Press>
         ))}
       </View>

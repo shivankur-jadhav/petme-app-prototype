@@ -194,7 +194,7 @@ export default function LivestockScreen({ go }: { go: (t: TabId) => void }) {
       <Animated.Text entering={enter(6)} style={T.small}>Minimum tank sizes are common hobby guidance, not a guarantee. Your technician confirms fit with your current fish before anything is added. Prices are starter prices in CAD.</Animated.Text>
       {wish.length ? (
         <Animated.View entering={FadeInDown.springify()} exiting={FadeOut} layout={layout}>
-          <Btn label={`Book a visit with ${wish.length} to discuss`} icon="cal" onPress={() => go("book")} />
+          <Btn label={`Book a visit with ${wish.length} to discuss`} kind="soft" icon="cal" onPress={() => go("book")} />
         </Animated.View>
       ) : null}
     </Screen>

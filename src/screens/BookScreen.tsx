@@ -5,16 +5,17 @@ import { C, F, R, T } from "../theme";
 import { Icon } from "../components/Icon";
 import { Badge, Btn, Check, Chips, Field, Label, Ledger, Panel, Press, Screen, SecHeader, Segmented, Stepper, Title, haptic, layout } from "../components/ui";
 import { useStore } from "../store";
+import { FSA } from "../fsa";
 import { FishChips } from "../components/SpeciesThumb";
 import { TankThumb } from "../components/TankView";
 import {
   ALL_IDEAS, CITIES, RECUR, SERVICES, SIZES, TYPES, WINDOWS, by, addressLine, dateOptions, fmtDate, fmtDur, makeBooking, phoneOk, money, money0, quote,
-  AWAY_ADDONS, AWAY_DEFAULT, AWAY_EVERY, AWAY_LEVELS, PAY_METHODS, awayDays, backDate, buildingLine,
+  areaOf, AWAY_ADDONS, AWAY_DEFAULT, AWAY_EVERY, AWAY_LEVELS, PAY_METHODS, awayDays, backDate, buildingLine,
   AwayPlan, PayId, RecurId, ServiceId, SizeId, TankType,
 } from "../data";
 
 export default function BookScreen({ showSheet, closeSheet, openReport }: { showSheet: (n: React.ReactNode) => void; closeSheet: () => void; openReport: (id: string) => void }) {
-  const { tank, tanks, selectTank, addTank, patchTank, toast, wish, clearWish, addBooking, profile, setProfile, setProfileOpen, preset, setPreset } = useStore();
+  const { tank, tanks, selectTank, addTank, patchTank, toast, wish, toggleWish, clearWish, addBooking, profile, setProfile, setProfileOpen, preset, setPreset } = useStore();
   // Add another tank right here (name, water and size); it becomes the tank for this visit.
   const [newTank, setNewTank] = useState<{ name: string; type: TankType; size: SizeId } | null>(null);
   const saveNewTank = () => {
@@ -55,7 +56,10 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
   const days = useMemo(() => dateOptions(service), [service]);
   useEffect(() => { if (date && !days.some((d) => d.id === date)) setDate(""); }, [days]);
   const isAway = service === "away";
-  const q = quote({ service, type: tank.type, size: tank.size, recur, city, away: trip });
+  // Travel is priced for the visit address: its postal area when we know it, otherwise the city.
+  const postal = useProfile ? profile.postal : address;
+  const area = areaOf(postal);
+  const q = quote({ service, type: tank.type, size: tank.size, recur, city, away: trip, postal });
   const tripDays = useMemo(() => (isAway && date ? awayDays(date, trip) : []), [isAway, date, trip.nights, trip.every]);
   const wishItems = wish.map((id) => by(ALL_IDEAS, id)).filter(Boolean);
 
@@ -75,7 +79,7 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
     const days = awayDays(date, trip);
     const first = isAway ? (trip.addons.includes("meet") ? date : days[0]) : date;
     const b = makeBooking(
-      { service, type: tank.type, size: tank.size, recur, city, date: first, win, tankName: tank.name, tankId: tank.id, away: isAway ? trip : undefined },
+      { service, type: tank.type, size: tank.size, recur, city, date: first, win, tankName: tank.name, tankId: tank.id, away: isAway ? trip : undefined, postal },
       {
         name: det.name.trim(), phone: det.phone.trim(), address: det.address.trim(), sms, wishlist: wishItems.map((i) => i!.name),
         notes: [notes.trim(), useProfile && profile.access ? `Access: ${profile.access}` : "", away || isAway ? "(Customer may not be home.)" : ""].filter(Boolean).join(" "),
@@ -153,7 +157,7 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
           <SecHeader title="Select service" right={<Label>Priced for your tank</Label>} />
           {SERVICES.map((s) => {
             const on = s.id === service;
-            const sq = quote({ service: s.id, type: tank.type, size: tank.size, recur: "once", city, away: { ...AWAY_DEFAULT, level: "feed", addons: [] } });
+            const sq = quote({ service: s.id, type: tank.type, size: tank.size, recur: "once", city, postal, away: { ...AWAY_DEFAULT, level: "feed", addons: [] } });
             const price = s.id === "away" ? sq.perVisit : sq.base + sq.travel;
             return (
               <Press key={s.id} scaleTo={0.985} onPress={() => setService(s.id)} accessibilityRole="radio" accessibilityState={{ selected: on }}
@@ -266,7 +270,7 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
           <SecHeader title={isAway ? "When you leave" : "Service window"} right={<Label color={date ? C.primary : C.muted}>{date ? fmtDate(date) : isAway ? "Day you leave" : "Pick a day"}</Label>} />
           <Label>City</Label>
           <Chips items={Object.keys(CITIES).map((c) => ({ id: c, label: c }))} value={city} onChange={pickCity} />
-          <Text style={[T.small, { marginTop: -4 }]}>Prices include travel to {city}.</Text>
+          <Text style={[T.small, { marginTop: -4 }]}>{area ? `Prices include travel to your address (${area}, ${FSA[area][2]}).` : `Prices include travel to ${city}. Add your postal code below for your exact price.`}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
             {days.map((d) => {
               const on = d.id === date;
@@ -300,7 +304,7 @@ export default function BookScreen({ showSheet, closeSheet, openReport }: { show
           {wishItems.length ? (
             <Animated.View entering={FadeIn} style={{ gap: 6 }}>
               <Label>Fish to discuss at this visit</Label>
-              <FishChips names={wishItems.map((i) => i!.name)} />
+              <FishChips names={wishItems.map((i) => i!.name)} onRemove={(n) => { const it = wishItems.find((i) => i!.name === n); if (it) { toggleWish(it.id); haptic.tap(); toast(`${n} removed from this visit.`); } }} />
             </Animated.View>
           ) : null}
           <Check label="Text me when the technician is 15 minutes away" value={sms} onChange={setSms} />
